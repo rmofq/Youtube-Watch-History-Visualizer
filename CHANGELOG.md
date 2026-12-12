@@ -15,5 +15,6 @@
 
 ### Changed
 
+- Post-merge handoff/state docs (`docs/NEXT_AGENT_HANDOFF.md`, `docs/AI_CONTEXT.md`, `AI_WORKFLOW_HANDOFF.md`) updated to the merged `main` state (scaffold PR #1, live Pages site), and the Pages workflow hardened with `actions/configure-pages` `enablement: true` after the first deploy failed because Pages was not yet enabled on the new repository
 - Renamed the project and folder from "Youtube History Visualizer" to "Youtube Watch History Visualizer"; updated all internal references including the provisional Pages `VITE_BASE` in `.github/workflows/deploy.yml` (subsequently confirmed against the created remote)
 - CI Node pin updated from 20 (end-of-life 2026-04-30) to 24 LTS in the Pages deploy workflow and the new desktop release workflow
