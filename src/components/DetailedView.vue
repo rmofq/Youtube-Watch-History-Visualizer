@@ -29,6 +29,8 @@ import {
 } from "../visualization/chartOptions";
 import { VChart } from "../visualization/echarts";
 import {
+  channelHue,
+  channelInitials,
   dateLabel,
   formatCount,
   formatLengthSeconds,
@@ -288,6 +290,12 @@ const treemapChartOption = computed(() => treemapOption(scopedOverview.value.top
 const donutChartOption = computed(() => donutOption(scopedOverview.value.topChannelsByWatches));
 const histogramChartOption = computed(() =>
   histogramOption(scopedOverview.value.durationHistogram),
+);
+const topChannelRows = computed(() =>
+  scopedOverview.value.topChannelsByWatches.slice(0, 5).map((channel) => ({
+    ...channel,
+    representative: scopedEvents.value.find((e) => channelOf(e) === channel.name),
+  })),
 );
 
 const watchCountsByVideo = computed(() => {
@@ -710,7 +718,15 @@ function downloadCsv(): void {
                 >{{
                   event.title
                 }}</a>
-                <span class="muted day-channel">Channel: {{ channelOf(event) }}</span>
+                <span class="muted day-channel">
+                  <span
+                    class="channel-icon"
+                    :style="{
+                      backgroundColor: `hsl(${channelHue(channelOf(event))} 65% 42%)`,
+                    }"
+                  >{{ channelInitials(channelOf(event)) }}</span>
+                  Channel: {{ channelOf(event) }}
+                </span>
               </span>
               <span class="badge">{{ formatLengthSeconds(lengthOf(event, lengths)) }}</span>
               <span
@@ -762,6 +778,37 @@ function downloadCsv(): void {
           </div>
         </div>
         <div class="card">
+          <h3>Top channels</h3>
+          <ul class="top-channel-list">
+            <li
+              v-for="row in topChannelRows"
+              :key="row.name"
+              class="top-channel-row"
+            >
+              <span
+                class="channel-icon channel-icon-lg"
+                :style="{ backgroundColor: `hsl(${channelHue(row.name)} 65% 42%)` }"
+              >{{ channelInitials(row.name) }}</span>
+              <img
+                v-if="row.representative && videoThumbnailUrl(row.representative.videoId)"
+                class="video-thumb channel-thumb"
+                :src="videoThumbnailUrl(row.representative.videoId) ?? undefined"
+                alt=""
+                loading="lazy"
+                referrerpolicy="no-referrer"
+              >
+              <span class="top-channel-main">
+                <strong>{{ row.name }}</strong>
+                <span class="muted">
+                  {{ formatCount(row.watches) }} watches ·
+                  {{ formatCount(row.distinctVideos) }} distinct ·
+                  {{ formatLengthSeconds(row.totalLengthSeconds) }} total length
+                </span>
+              </span>
+            </li>
+          </ul>
+        </div>
+        <div class="card">
           <h3>Most rewatched videos</h3>
           <p
             v-if="scopedOverview.mostRewatched.length === 0"
@@ -801,7 +848,15 @@ function downloadCsv(): void {
                     video.title
                   }}</a>
                 </td>
-                <td>{{ video.channelName ?? "Unknown channel" }}</td>
+                <td>
+                  <span
+                    class="channel-icon"
+                    :style="{
+                      backgroundColor: `hsl(${channelHue(video.channelName ?? 'Unknown channel')} 65% 42%)`,
+                    }"
+                  >{{ channelInitials(video.channelName ?? "Unknown channel") }}</span>
+                  {{ video.channelName ?? "Unknown channel" }}
+                </td>
                 <td>{{ video.watches }}</td>
                 <td>{{ formatLengthSeconds(video.lengthSeconds) }}</td>
                 <td>{{ dateLabel(phParts(video.firstWatchedAtMs).dateKey) }}</td>
@@ -848,7 +903,15 @@ function downloadCsv(): void {
                     video.title
                   }}</a>
                 </td>
-                <td>{{ video.channelName ?? "Unknown channel" }}</td>
+                <td>
+                  <span
+                    class="channel-icon"
+                    :style="{
+                      backgroundColor: `hsl(${channelHue(video.channelName ?? 'Unknown channel')} 65% 42%)`,
+                    }"
+                  >{{ channelInitials(video.channelName ?? "Unknown channel") }}</span>
+                  {{ video.channelName ?? "Unknown channel" }}
+                </td>
                 <td>{{ formatLengthSeconds(video.lengthSeconds) }}</td>
                 <td>{{ video.watches }}</td>
               </tr>
@@ -980,6 +1043,51 @@ function downloadCsv(): void {
   width: 80px;
   margin-right: 10px;
   vertical-align: middle;
+}
+
+.channel-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  margin-right: 7px;
+  border-radius: 999px;
+  color: white;
+  font-size: 0.68rem;
+  font-weight: 800;
+  vertical-align: middle;
+  flex: none;
+}
+
+.channel-icon-lg {
+  width: 40px;
+  height: 40px;
+  font-size: 0.95rem;
+}
+
+.top-channel-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+
+.top-channel-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.channel-thumb {
+  width: 88px;
+}
+
+.top-channel-main {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
 }
 
 .small {

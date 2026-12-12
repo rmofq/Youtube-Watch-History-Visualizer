@@ -97,6 +97,38 @@ export function csvEscape(value: string): string {
 }
 
 export function videoThumbnailUrl(videoId: string): string | null {
-  if (videoId.startsWith("demo-") || !/^[A-Za-z0-9_-]+$/.test(videoId)) return null;
+  if (!/^[A-Za-z0-9_-]+$/.test(videoId)) return null;
+  if (videoId.startsWith("demo-")) {
+    const numericId = Number.parseInt(videoId.slice("demo-".length), 10) || 0;
+    const hue = (numericId * 47) % 360;
+    const hue2 = (hue + 60) % 360;
+    const svg =
+      `<svg xmlns="http://www.w3.org/2000/svg" width="320" height="180" viewBox="0 0 320 180">` +
+      `<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1">` +
+      `<stop offset="0" stop-color="hsl(${hue},70%,45%)"/>` +
+      `<stop offset="1" stop-color="hsl(${hue2},70%,30%)"/></linearGradient></defs>` +
+      `<rect width="320" height="180" fill="url(#g)"/>` +
+      `<polygon points="140,68 140,112 180,90" fill="white" opacity="0.92"/>` +
+      `<text x="16" y="164" font-family="sans-serif" font-size="14" fill="white" opacity="0.85">DEMO VIDEO</text>` +
+      `</svg>`;
+    return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+  }
   return `https://i.ytimg.com/vi/${videoId}/mqdefault.jpg`;
+}
+
+export function channelInitials(name: string): string {
+  const words = name.trim().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return "?";
+  return words
+    .slice(0, 2)
+    .map((w) => w.charAt(0).toUpperCase())
+    .join("");
+}
+
+export function channelHue(name: string): number {
+  let hash = 0;
+  for (let i = 0; i < name.length; i += 1) {
+    hash = (hash * 31 + name.charCodeAt(i)) % 360;
+  }
+  return hash;
 }

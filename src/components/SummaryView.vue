@@ -3,14 +3,17 @@ import { computed, ref } from "vue";
 import { storeToRefs } from "pinia";
 import { toPng } from "html-to-image";
 import { useHistoryStore } from "../state/store";
-import { bucketize } from "../analysis/aggregates";
+import { bucketize, channelOf } from "../analysis/aggregates";
 import { utcRangeToPhDateKey } from "../ingestion/model";
 import {
+  channelHue,
+  channelInitials,
   dateLabel,
   formatCount,
   formatLengthSeconds,
   formatPercent,
   summaryTitle,
+  videoThumbnailUrl,
 } from "../visualization/format";
 
 const store = useHistoryStore();
@@ -23,6 +26,12 @@ const exporting = ref(false);
 const title = computed(() => summaryTitle(username.value));
 const yearBuckets = computed(() => bucketize(events.value, lengths.value, "year"));
 const maxWatches = computed(() => Math.max(1, ...yearBuckets.value.map((b) => b.watches)));
+function representativeThumb(channelName: string | null | undefined): string | null {
+  if (!channelName) return null;
+  const representative = events.value.find((e) => channelOf(e) === channelName);
+  return representative ? videoThumbnailUrl(representative.videoId) : null;
+}
+
 const rangeLabel = computed(() => {
   if (overview.value.dateFromMs === null || overview.value.dateToMs === null) return "";
   return `${dateLabel(utcRangeToPhDateKey(overview.value.dateFromMs))} – ${dateLabel(
@@ -65,7 +74,7 @@ async function downloadPng(): Promise<void> {
           v-model="includeTitles"
           type="checkbox"
         >
-        Include video titles in the summary image
+        Include video titles and thumbnails in the summary image
       </label>
       <button
         type="button"
@@ -184,26 +193,113 @@ async function downloadPng(): Promise<void> {
         </div>
       </div>
 
+      <div
+        v-if="includeTitles && (overview.mostRewatched[0] || overview.longestVideos[0])"
+        class="summary-videos"
+      >
+        <figure
+          v-if="overview.mostRewatched[0]"
+          class="summary-video-card"
+        >
+          <img
+            v-if="videoThumbnailUrl(overview.mostRewatched[0].videoId)"
+            class="summary-video-thumb"
+            :src="videoThumbnailUrl(overview.mostRewatched[0].videoId) ?? undefined"
+            alt=""
+            crossorigin="anonymous"
+          >
+          <figcaption>
+            <span class="summary-video-label">Most rewatched</span>
+            <strong>{{ overview.mostRewatched[0].title }}</strong>
+            <span class="summary-video-meta">
+              {{ overview.mostRewatched[0].channelName ?? "Unknown channel" }} · ×{{
+                overview.mostRewatched[0].watches
+              }}
+              watches
+            </span>
+          </figcaption>
+        </figure>
+        <figure
+          v-if="overview.longestVideos[0]"
+          class="summary-video-card"
+        >
+          <img
+            v-if="videoThumbnailUrl(overview.longestVideos[0].videoId)"
+            class="summary-video-thumb"
+            :src="videoThumbnailUrl(overview.longestVideos[0].videoId) ?? undefined"
+            alt=""
+            crossorigin="anonymous"
+          >
+          <figcaption>
+            <span class="summary-video-label">Longest video</span>
+            <strong>{{ overview.longestVideos[0].title }}</strong>
+            <span class="summary-video-meta">
+              {{ overview.longestVideos[0].channelName ?? "Unknown channel" }} ·
+              {{ formatLengthSeconds(overview.longestVideos[0].lengthSeconds) }}
+            </span>
+          </figcaption>
+        </figure>
+      </div>
+
       <div class="summary-foot">
         <span v-if="overview.topChannelsByLength[0]">
           Top channel by length:
+          <span
+            class="channel-icon"
+            :style="{
+              backgroundColor: `hsl(${channelHue(overview.topChannelsByLength[0].name)} 65% 42%)`,
+            }"
+          >{{ channelInitials(overview.topChannelsByLength[0].name) }}</span>
+          <img
+            v-if="includeTitles && representativeThumb(overview.topChannelsByLength[0].name)"
+            class="summary-foot-thumb"
+            :src="representativeThumb(overview.topChannelsByLength[0].name) ?? undefined"
+            alt=""
+            crossorigin="anonymous"
+          >
           <strong>{{ overview.topChannelsByLength[0].name }}</strong>
           ({{ formatLengthSeconds(overview.topChannelsByLength[0].totalLengthSeconds) }})
         </span>
         <span v-if="overview.topChannelsByWatches[0]">
           Top channel by watches:
+          <span
+            class="channel-icon"
+            :style="{
+              backgroundColor: `hsl(${channelHue(overview.topChannelsByWatches[0].name)} 65% 42%)`,
+            }"
+          >{{ channelInitials(overview.topChannelsByWatches[0].name) }}</span>
+          <img
+            v-if="includeTitles && representativeThumb(overview.topChannelsByWatches[0].name)"
+            class="summary-foot-thumb"
+            :src="representativeThumb(overview.topChannelsByWatches[0].name) ?? undefined"
+            alt=""
+            crossorigin="anonymous"
+          >
           <strong>{{ overview.topChannelsByWatches[0].name }}</strong>
           ({{ formatCount(overview.topChannelsByWatches[0].watches) }})
         </span>
         <span v-if="overview.mostRewatched[0]">
           Most rewatched:
           <strong v-if="includeTitles">{{ overview.mostRewatched[0].title }}</strong>
-          <strong v-else>×{{ overview.mostRewatched[0].watches }} watches</strong>
+          <template v-else>
+            <strong>×{{ overview.mostRewatched[0].watches }} watches</strong>
+            <span v-if="overview.mostRewatched[0].channelName">
+              · {{ overview.mostRewatched[0].channelName }}
+            </span>
+          </template>
         </span>
-        <span v-if="includeTitles && overview.longestVideos[0]">
-          Longest video: <strong>{{ overview.longestVideos[0].title }}</strong> ({{
-            formatLengthSeconds(overview.longestVideos[0].lengthSeconds)
-          }})
+        <span v-if="overview.longestVideos[0]">
+          Longest video:
+          <template v-if="includeTitles">
+            <strong>{{ overview.longestVideos[0].title }}</strong>
+            ({{ formatLengthSeconds(overview.longestVideos[0].lengthSeconds) }})
+          </template>
+          <template v-else>
+            {{ formatLengthSeconds(overview.longestVideos[0].lengthSeconds) }}
+            <span v-if="overview.longestVideos[0].channelName">
+              · {{ overview.longestVideos[0].channelName }}
+            </span>
+          </template>
         </span>
         <span class="muted-line">
           “Video length” is the full length of each video started — playback speed (1.55×–4× etc.)
@@ -331,6 +427,73 @@ async function downloadPng(): Promise<void> {
 .year-stats {
   color: #cbd5e1;
   font-size: 0.9rem;
+}
+
+.summary-videos {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 16px;
+  margin-bottom: 22px;
+}
+
+.summary-video-card {
+  margin: 0;
+  background: #111c33;
+  border: 1px solid #1e293b;
+  border-radius: 16px;
+  overflow: hidden;
+}
+
+.summary-video-thumb {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  background: #020617;
+}
+
+.summary-video-card figcaption {
+  display: grid;
+  gap: 3px;
+  padding: 12px 14px;
+}
+
+.summary-video-label {
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #fda4af;
+}
+
+.summary-video-meta {
+  color: #94a3b8;
+  font-size: 0.88rem;
+}
+
+.channel-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  margin: 0 4px;
+  border-radius: 999px;
+  color: white;
+  font-size: 0.68rem;
+  font-weight: 800;
+  vertical-align: middle;
+}
+
+.summary-foot-thumb {
+  width: 72px;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  border-radius: 8px;
+  border: 1px solid #1e293b;
+  margin: 0 6px;
+  vertical-align: middle;
+  background: #020617;
 }
 
 .summary-foot {
