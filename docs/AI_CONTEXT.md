@@ -32,7 +32,7 @@ Node **24 LTS** is the pinned CI runtime (`engines >=22` locally; Node 20 is EOL
 - Entry/composition root: `src/main.ts`, `src/App.vue`, `src/state/store.ts` (Pinia; saved-analysis snapshot in `src/state/savedAnalysis.ts`)
 - Ingestion: `src/ingestion/model.ts` (contract + PH-time helpers), `takeout.ts` (zip/JSON/HTML), `csv.ts` (re-importable backup CSV build/parse), `videoLengths.ts` (provider choice resolver + Data API + yt-dlp providers), `demo.ts`
 - Analysis: `src/analysis/aggregates.ts` (pure statistics; rewatches preserved, coverage-aware lengths)
-- Visualization: `src/visualization/*` (ECharts registration, option builders, formatting) + `src/components/*` (ImportPanel, LengthSettings, SummaryView, DetailedView)
+- Visualization: `src/visualization/*` (ECharts registration, option builders incl. dual-series tooltips, formatting) + `src/components/*` (ImportPanel, LengthSettings, SummaryView, DetailedView — All-time timeline clicks drill month → week → day → hour)
 - Desktop: `src-tauri/src/lib.rs` (dialog read + yt-dlp length command), `src-tauri/tauri.conf.json`
 - CI: `.github/workflows/deploy.yml` (Pages on push to main), `.github/workflows/release-tauri.yml` (on published GitHub Release; downloads pinned yt-dlp, verifies versions, attaches NSIS/MSI/standalone)
 

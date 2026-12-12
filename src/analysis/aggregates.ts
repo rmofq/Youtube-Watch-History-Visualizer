@@ -1,7 +1,7 @@
 import { phParts, type WatchEvent } from "../ingestion/model";
 
 export type LengthMap = Readonly<Record<string, number>>;
-export type Granularity = "day" | "month" | "year";
+export type Granularity = "day" | "week" | "month" | "year" | "hour";
 
 export const UNKNOWN_CHANNEL = "Unknown channel";
 
@@ -154,9 +154,13 @@ export function bucketize(
     const key =
       granularity === "day"
         ? parts.dateKey
-        : granularity === "month"
-          ? parts.monthKey
-          : String(parts.year);
+        : granularity === "week"
+          ? weekKeyForDateKey(parts.dateKey)
+          : granularity === "hour"
+            ? `${parts.dateKey}T${String(parts.hour).padStart(2, "0")}`
+            : granularity === "month"
+              ? parts.monthKey
+              : String(parts.year);
     let acc = buckets.get(key);
     if (!acc) {
       acc = newAccumulator();
@@ -172,6 +176,17 @@ export function bucketize(
 function dateKeyToDayNumber(dateKey: string): number {
   const [y, m, d] = dateKey.split("-").map(Number);
   return Math.round(Date.UTC(y, m - 1, d) / 86400000);
+}
+
+export function dayNumberToDateKey(dayNumber: number): string {
+  return new Date(dayNumber * 86400000).toISOString().slice(0, 10);
+}
+
+export function weekKeyForDateKey(dateKey: string): string {
+  const dayNumber = dateKeyToDayNumber(dateKey);
+  const weekday = new Date(dayNumber * 86400000).getUTCDay();
+  const offsetToMonday = (weekday + 6) % 7;
+  return dayNumberToDateKey(dayNumber - offsetToMonday);
 }
 
 export function computeStreaks(events: readonly WatchEvent[]): { longest: number; latest: number } {

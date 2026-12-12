@@ -13,6 +13,7 @@ import {
   hourlyDistribution,
   lengthOf,
   weekdayDistribution,
+  weekKeyForDateKey,
 } from "../analysis/aggregates";
 import { buildWatchHistoryCsv } from "../ingestion/csv";
 import { phParts } from "../ingestion/model";
@@ -38,6 +39,7 @@ import {
 } from "../visualization/format";
 
 type Scope = "all" | "year" | "month" | "day";
+type ZoomLevel = "month" | "week" | "day" | "hour";
 
 const store = useHistoryStore();
 const { events, lengths } = storeToRefs(store);
@@ -49,6 +51,10 @@ const channelQuery = ref("");
 const selectedYear = ref<number | null>(null);
 const selectedMonthKey = ref<string | null>(null);
 const selectedDateKey = ref<string | null>(null);
+const zoomLevel = ref<ZoomLevel>("month");
+const zoomMonthKey = ref<string | null>(null);
+const zoomWeekKey = ref<string | null>(null);
+const zoomDateKey = ref<string | null>(null);
 
 const filteredEvents = computed(() =>
   filterEvents(events.value, {
@@ -137,12 +143,95 @@ const dayOfMonthBuckets = computed(() =>
     : [],
 );
 
-const allTimelineOption = computed(() =>
-  dualSeriesOption(
-    monthBucketsAll.value,
-    monthBucketsAll.value.map((b) => monthLabel(b.key)),
+const zoomEvents = computed(() => {
+  if (zoomLevel.value === "week" && zoomMonthKey.value) {
+    return eventsInMonth(filteredEvents.value, zoomMonthKey.value);
+  }
+  if (zoomLevel.value === "day" && zoomWeekKey.value) {
+    return filteredEvents.value.filter(
+      (e) => weekKeyForDateKey(phParts(e.watchedAtMs).dateKey) === zoomWeekKey.value,
+    );
+  }
+  if (zoomLevel.value === "hour" && zoomDateKey.value) {
+    return eventsOnDay(filteredEvents.value, zoomDateKey.value);
+  }
+  return filteredEvents.value;
+});
+const zoomBuckets = computed(() => bucketize(zoomEvents.value, lengths.value, zoomLevel.value));
+const zoomLabels = computed(() =>
+  zoomBuckets.value.map((b) =>
+    zoomLevel.value === "month"
+      ? monthLabel(b.key)
+      : zoomLevel.value === "hour"
+        ? `${b.key.slice(11)}:00`
+        : b.key.slice(5),
   ),
 );
+const zoomTimelineOption = computed(() =>
+  dualSeriesOption(zoomBuckets.value, zoomLabels.value, {
+    clickHint:
+      zoomLevel.value === "month"
+        ? "Click to zoom into this month by week"
+        : zoomLevel.value === "week"
+          ? "Click to zoom into this week by day"
+          : zoomLevel.value === "day"
+            ? "Click to zoom into this day by hour"
+            : undefined,
+  }),
+);
+const zoomTitle = computed(() => {
+  if (zoomLevel.value === "week" && zoomMonthKey.value) {
+    return `Timeline by week — ${monthLabel(zoomMonthKey.value)}`;
+  }
+  if (zoomLevel.value === "day" && zoomWeekKey.value) {
+    return `Timeline by day — week of ${dateLabel(zoomWeekKey.value)}`;
+  }
+  if (zoomLevel.value === "hour" && zoomDateKey.value) {
+    return `Timeline by hour — ${dateLabel(zoomDateKey.value)}`;
+  }
+  return "Timeline by month";
+});
+
+function goToZoomLevel(level: ZoomLevel): void {
+  zoomLevel.value = level;
+  if (level === "month") {
+    zoomMonthKey.value = null;
+    zoomWeekKey.value = null;
+    zoomDateKey.value = null;
+  } else if (level === "week") {
+    zoomWeekKey.value = null;
+    zoomDateKey.value = null;
+  } else if (level === "day") {
+    zoomDateKey.value = null;
+  }
+}
+
+function zoomOut(): void {
+  if (zoomLevel.value === "hour") goToZoomLevel("day");
+  else if (zoomLevel.value === "day") goToZoomLevel("week");
+  else if (zoomLevel.value === "week") goToZoomLevel("month");
+}
+
+function onZoomChartClick(params: unknown): void {
+  const dataIndex = (params as { dataIndex?: number }).dataIndex;
+  const bucket = dataIndex === undefined ? undefined : zoomBuckets.value[dataIndex];
+  if (!bucket) return;
+  if (zoomLevel.value === "month") {
+    zoomMonthKey.value = bucket.key;
+    selectedMonthKey.value = bucket.key;
+    zoomWeekKey.value = null;
+    zoomDateKey.value = null;
+    zoomLevel.value = "week";
+  } else if (zoomLevel.value === "week") {
+    zoomWeekKey.value = bucket.key;
+    zoomDateKey.value = null;
+    zoomLevel.value = "day";
+  } else if (zoomLevel.value === "day") {
+    zoomDateKey.value = bucket.key;
+    selectedDateKey.value = bucket.key;
+    zoomLevel.value = "hour";
+  }
+}
 const yearCompareOption = computed(() =>
   dualSeriesOption(
     yearBucketsAll.value,
@@ -339,12 +428,80 @@ function downloadCsv(): void {
 
       <template v-if="scope === 'all'">
         <div class="card">
-          <h3>Timeline by month</h3>
-          <VChart
-            class="chart"
-            :option="allTimelineOption"
-            autoresize
-          />
+          <h3>{{ zoomTitle }}</h3>
+          <div class="zoom-controls">
+            <button
+              type="button"
+              class="chip"
+              :class="{ active: zoomLevel === 'month' }"
+              title="Show the timeline by month for all filtered watches"
+              @click="goToZoomLevel('month')"
+            >
+              All months
+            </button>
+            <button
+              v-if="zoomMonthKey"
+              type="button"
+              class="chip"
+              :class="{ active: zoomLevel === 'week' }"
+              title="Show weeks inside the selected month"
+              @click="goToZoomLevel('week')"
+            >
+              {{ monthLabel(zoomMonthKey) }}
+            </button>
+            <button
+              v-if="zoomWeekKey"
+              type="button"
+              class="chip"
+              :class="{ active: zoomLevel === 'day' }"
+              title="Show days inside the selected week (weeks start on Monday)"
+              @click="goToZoomLevel('day')"
+            >
+              Week of {{ dateLabel(zoomWeekKey) }}
+            </button>
+            <button
+              v-if="zoomDateKey"
+              type="button"
+              class="chip"
+              :class="{ active: zoomLevel === 'hour' }"
+              title="Show hours inside the selected day (Philippine Time)"
+              @click="goToZoomLevel('hour')"
+            >
+              {{ dateLabel(zoomDateKey) }}
+            </button>
+            <button
+              type="button"
+              class="secondary"
+              title="Zoom out one level: hours → days → weeks → months"
+              :disabled="zoomLevel === 'month'"
+              @click="zoomOut"
+            >
+              Zoom out
+            </button>
+            <button
+              type="button"
+              class="ghost"
+              title="Reset the timeline zoom back to all months"
+              :disabled="zoomLevel === 'month'"
+              @click="goToZoomLevel('month')"
+            >
+              Reset zoom
+            </button>
+          </div>
+          <div
+            title="Click a bar or point to zoom in: month → week → day → hours. With many buckets, drag or scroll/pinch inside the chart to zoom or pan horizontally. Use Zoom out or the breadcrumb buttons above to go back."
+          >
+            <VChart
+              class="chart"
+              :option="zoomTimelineOption"
+              autoresize
+              @click="onZoomChartClick"
+            />
+          </div>
+          <p class="muted small">
+            How zoom works: click a month to see its weeks, click a week to see its days, and click
+            a day to see its hours. Breadcrumb buttons and “Zoom out” go back one level at a time.
+          </p>
         </div>
         <div class="grid-2">
           <div class="card">
@@ -736,6 +893,14 @@ function downloadCsv(): void {
 .selector-row label {
   display: grid;
   gap: 6px;
+}
+
+.zoom-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 10px;
 }
 
 .chart {

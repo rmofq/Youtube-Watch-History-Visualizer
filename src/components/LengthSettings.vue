@@ -73,7 +73,10 @@ function onLengthProviderChange(event: Event): void {
       count their length every time. Coverage:
       <strong>{{ formatPercent(overview.lengthCoverage) }}</strong> of
       {{ formatCount(overview.totalWatches) }} watches have a known length.
-      {{ lengthCacheCount }} lengths cached on this device.
+      {{ lengthCacheCount }} lengths cached on this device. Lengths are saved by video ID, so any
+      other imported file containing the same video reuses the local copy instead of asking the
+      provider again. The web version and desktop exe keep separate on-device caches; export a
+      backup CSV to carry known lengths between them.
     </p>
     <p
       v-if="importMatchesSaved"
