@@ -1,0 +1,12 @@
+node_modules/
+dist/
+*.log
+.DS_Store
+tmp/
+
+# Local user data — never commit real watch-history exports or personal data
+imports/
+takeout-*.zip
+*.local.json
+*.local.html
+*.local.csv
