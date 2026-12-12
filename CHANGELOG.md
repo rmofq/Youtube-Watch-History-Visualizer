@@ -16,6 +16,7 @@
 - Re-importable backup CSV: “Export backup CSV” now writes every watch in the current scope/filters plus known video lengths (UTC + Philippine-Time timestamps, title, video ID, URL, channel), and the importer accepts the exported `.csv` (raw or inside a zip) exactly like a Takeout file, restoring lengths from the file with no API quota spent
 - On-device saved analysis: after import/fetch, the analyzed watches + lengths are saved only on your device (fingerprint-matched); re-importing the same data reuses known lengths and notes the match, and the import screen offers “Restore saved visualization” / “Delete saved analysis”
 - Video thumbnails (from each video ID) and explicit channel labels in the Detailed day list and most-rewatched/longest tables; Summary card unchanged (no titles/thumbnails by default)
+- Timeline drill-down zoom in the All-time Detailed view: click a month to zoom into its weeks, a week into its days, and a day into its hours (Philippine Time), with hover/chart tooltips, breadcrumb buttons, and Zoom out / Reset controls; underlying axis pan/zoom for many buckets is retained, and week/hour bucketing is covered by analysis tests
 
 ### Changed
 

@@ -16,7 +16,11 @@ const baseTooltip = {
   axisPointer: { type: "shadow" as const },
 };
 
-export function dualSeriesOption(buckets: BucketStat[], xLabels: string[]): EChartsOption {
+export function dualSeriesOption(
+  buckets: BucketStat[],
+  xLabels: string[],
+  options: { clickHint?: string } = {},
+): EChartsOption {
   return {
     color: CHART_COLORS,
     tooltip: {
@@ -33,6 +37,7 @@ export function dualSeriesOption(buckets: BucketStat[], xLabels: string[]): ECha
           `Rewatches: ${bucket.rewatches}`,
           `Total video length: ${(bucket.totalLengthSeconds / 3600).toFixed(1)}h`,
           `Length known: ${bucket.knownLengthWatches}/${bucket.watches}`,
+          ...(options.clickHint ? [`<em>${options.clickHint}</em>`] : []),
         ].join("<br/>");
       },
     },

@@ -7,6 +7,7 @@ import {
   computeStreaks,
   filterEvents,
   hourlyDistribution,
+  weekKeyForDateKey,
 } from "./aggregates";
 
 function makeEvent(overrides: Partial<WatchEvent>): WatchEvent {
@@ -50,6 +51,30 @@ describe("bucketize", () => {
     expect(bucketize(events, {}, "year").map((b) => `${b.key}:${b.watches}`)).toEqual([
       "2025:1",
       "2026:2",
+    ]);
+  });
+
+  it("buckets by Monday-start week and by hour for timeline zoom", () => {
+    const events = [
+      makeEvent({ watchedAtMs: phWallTimeToUtcMs(2026, 1, 1, 10, 0, 0) }),
+      makeEvent({ watchedAtMs: phWallTimeToUtcMs(2026, 1, 4, 12, 0, 0) }),
+      makeEvent({ watchedAtMs: phWallTimeToUtcMs(2026, 1, 5, 9, 0, 0) }),
+    ];
+    expect(weekKeyForDateKey("2026-01-01")).toBe("2025-12-29");
+    expect(weekKeyForDateKey("2026-01-04")).toBe("2025-12-29");
+    expect(weekKeyForDateKey("2026-01-05")).toBe("2026-01-05");
+    expect(bucketize(events, {}, "week").map((b) => `${b.key}:${b.watches}`)).toEqual([
+      "2025-12-29:2",
+      "2026-01-05:1",
+    ]);
+    const hourEvents = [
+      makeEvent({ watchedAtMs: phWallTimeToUtcMs(2026, 1, 1, 10, 15, 0) }),
+      makeEvent({ watchedAtMs: phWallTimeToUtcMs(2026, 1, 1, 10, 45, 0) }),
+      makeEvent({ watchedAtMs: phWallTimeToUtcMs(2026, 1, 1, 23, 5, 0) }),
+    ];
+    expect(bucketize(hourEvents, {}, "hour").map((b) => `${b.key}:${b.watches}`)).toEqual([
+      "2026-01-01T10:2",
+      "2026-01-01T23:1",
     ]);
   });
 
