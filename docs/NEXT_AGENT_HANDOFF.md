@@ -1,6 +1,6 @@
 # Next Agent Handoff — Youtube Watch History Visualizer
 
-> Written at scaffold completion (2026-12-12). Paste the prompt block to the next agent at the start of the next session. If this file is stale relative to `docs/AI_CONTEXT.md` / git, this file loses — update both in the same PR.
+> Written at scaffold completion and updated post-merge (2026-12-12, scaffold PR #1 merged as `6ea1e6e`, Pages deploy verified green). Paste the prompt block to the next agent at the start of the next session. If this file is stale relative to `docs/AI_CONTEXT.md` / git, this file loses — update both in the same PR.
 
 ## Prompt for the next agent
 
@@ -11,16 +11,20 @@ a user's own YouTube watch history from a Google Takeout export (by day, month,
 and year in Philippine Time), including total video-length statistics, delivered
 as GitHub Pages + a Tauri Windows exe from one Vue 3/TypeScript codebase.
 
-Current state: the application is implemented at v0.1.0 and live on branch
-feat/youtube-watch-history-visualizer. Check `git status` / `git log --oneline -10`
-first — if the scaffold PR has merged, you are on main and the app is complete:
-Vue 3 + Vite + Pinia + Apache ECharts frontend, zip/JSON+HTML Takeout ingestion
-(rewatches preserved, search history ignored), PH-time analysis, Summary PNG
-window plus Detailed All/Year/Month/Day dashboard, yt-dlp sidecar lengths in the
-exe and optional BYO-key YouTube Data API lengths on the web, Tauri 2 shell
-(Lexinc pattern), Pages deploy workflow and release-tauri workflow. If the PR
-has not merged yet, finish that flow first (see docs/NEXT_AGENT_HANDOFF.md
-"Remaining work") — do not start new work on main.
+Current state: the application is implemented at v0.1.0, merged to main
+via PR #1 (squash commit 6ea1e6e; the feature branch is deleted), and
+live on GitHub Pages:
+https://rmofq.github.io/Youtube-Watch-History-Visualizer/ (deploy run
+48958323186 green after Pages was enabled with build_type=workflow;
+index + JS/CSS assets verified HTTP 200). No GitHub Release has been
+published yet — NSIS/MSI/standalone assets attach when a release is
+published (release-tauri.yml). The app is complete: Vue 3 + Vite + Pinia
++ Apache ECharts frontend, zip/JSON+HTML Takeout ingestion (rewatches
+preserved, search history ignored), PH-time analysis, Summary PNG window
+plus Detailed All/Year/Month/Day dashboard, yt-dlp sidecar lengths in
+the exe and optional BYO-key YouTube Data API lengths on the web, Tauri
+2 shell (Lexinc pattern), Pages deploy workflow and release-tauri
+workflow. Do not start new work directly on main — always branch → PR.
 
 Before doing anything else, run this initialization sequence:
 1. `git status` and `git branch --show-current` — report both. Preserve any
@@ -71,7 +75,7 @@ that triggers release-tauri.yml, -refactor = same flow for internal changes.
 - **Video lengths**: provider interface `videoId → seconds`. Exe: bundled yt-dlp sidecar via Rust command (50-URL batches, `--socket-timeout 10`, retries, per-batch wall-clock timeout + process kill + recursive bisection, 429/bot-check backoff with cancellable sleeps, optional user `--proxy`, progress IPC channel, cancel command). Web: YouTube Data API v3, 50 IDs/call, concurrency 3, BYO key only (never committed/embedded), session-or-remembered preference. On-device length cache merges by video ID. UI labels “video length”, never watch time (speed 1.55×–4× unknowable).
 - **Desktop**: Tauri 2 shell copied from Lexinc (minimal `lib.rs` pattern, version-triple release check, NSIS/MSI + standalone zip), own icons (`npx tauri icon public/icon.png`), dialog capability, pinned yt-dlp 2026.07.04 fetched checksum-verified in CI and via `scripts/fetch-yt-dlp.ps1` locally (sidecar is git-ignored).
 - **CI**: `deploy.yml` on push to main (Node 24, `build:pages`, confirmed `VITE_BASE=/Youtube-Watch-History-Visualizer/`); `release-tauri.yml` on published Releases.
-- **Repo**: remote `rmofq/Youtube-Watch-History-Visualizer` (public) created; initial governance commit `e44c303` pushed as bootstrap; sample Takeout zip remains untracked/ignored. Cargo check passes with the MSVC environment (installed during scaffold).
+- **Repo**: remote `rmofq/Youtube-Watch-History-Visualizer` (public) created; initial governance commit `e44c303` pushed as bootstrap; scaffold merged to `main` via PR #1 (`6ea1e6e`, feature branch deleted); Pages enabled with `build_type=workflow` after the first deploy failed with "Get Pages site failed" (Pages not enabled on the new repo) — `deploy.yml` now passes `enablement: true` to `actions/configure-pages` so a fresh repo self-enables; sample Takeout zip remains untracked/ignored. Cargo check passes with the MSVC environment (installed during scaffold).
 
 ## Standing decisions (locked — do not relitigate without the user)
 
@@ -79,7 +83,12 @@ Local-first/no backend; memory-only history records (only opt-in preferences + l
 
 ## Remaining work (in order)
 
-1. Finish validation on the scaffold branch: `npm run format`, lint (0 errors), `npm test`, `npm run build`, `npm run build:pages`, and a local `npx tauri build` smoke test (MSVC env via `vcvars64.bat`, cargo on PATH).
-2. Push `feat/youtube-watch-history-visualizer`, open the PR with the standard policy body, run CI, auto-merge (`gh pr merge <n> --squash --auto --delete-branch`), update this handoff to the post-merge `main` state.
-3. After merge, verify the Pages deploy is green and `curl -I https://rmofq.github.io/Youtube-Watch-History-Visualizer/` plus its assets return 200 (exact-case base path; 404 ⇒ blank page — see `AI_WORKFLOW_HANDOFF.md` §6).
-4. Optional follow-ups only when asked: clean-machine yt-dlp coverage check (Deno JS-runtime need), live data-API key smoke test, real HTML-format sample parser hardening, code-signing, license file.
+Scaffold validation, PR flow, merge, and Pages verification are all done
+(typecheck/lint/tests/build/build:pages green on the scaffold branch; local
+Tauri release build succeeded; PR #1 squash-merged; Pages deploy green and
+site/assets verified 200).
+
+1. Optional, only when the user invokes `-release`: publish the v0.1.0
+   GitHub Release (tag must match the version triple) so
+   `release-tauri.yml` builds and attaches the NSIS/MSI/standalone assets.
+2. Optional follow-ups only when asked: clean-machine yt-dlp coverage check (Deno JS-runtime need), live data-API key smoke test, real HTML-format sample parser hardening, code-signing, license file.

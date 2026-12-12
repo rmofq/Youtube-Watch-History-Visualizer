@@ -1,9 +1,11 @@
 # Reference pattern adopted from Lexinc (.github/workflows/deploy.yml).
-# INACTIVE until the scaffold task adds package.json/lockfile with a
-# build:pages script, a Git remote exists, and GitHub Pages is enabled.
-# Before activating, verify VITE_BASE against the exact-case repository
-# subpath of the real remote name (value below is provisional, derived
-# from the folder name). See CONTRIBUTING.md.
+# Active: package.json/lockfile with build:pages exist, the Git remote is
+# rmofq/Youtube-Watch-History-Visualizer, and Pages is enabled with the
+# GitHub Actions build type. configure-pages runs with enablement: true so
+# a fresh repo self-enables Pages instead of failing the first deploy
+# ("Get Pages site failed" — the new-repo failure seen at adoption).
+# VITE_BASE is the confirmed exact-case repository subpath. See
+# CONTRIBUTING.md.
 name: Deploy to GitHub Pages
 
 on:
@@ -42,6 +44,8 @@ jobs:
           ls -la dist
       - name: Configure Pages
         uses: actions/configure-pages@v4
+        with:
+          enablement: true
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v4
         with:

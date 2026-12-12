@@ -10,7 +10,7 @@ GitHub remote: `rmofq/Youtube-Watch-History-Visualizer` (public, for Pages). Pag
 
 ## Current state
 
-Application scaffolded and implemented at v0.1.0 on branch `feat/youtube-watch-history-visualizer` (see `docs/NEXT_AGENT_HANDOFF.md` for the live state). Stack decisions, layer map, and dependency rules: `docs/ARCHITECTURE.md`. Real file ownership: `docs/MODULE_OWNERSHIP.md`.
+Application implemented at v0.1.0 and merged to `main` via PR #1 (squash commit `6ea1e6e`); GitHub Pages deploy verified green and the site/assets return HTTP 200. No GitHub Release has been published yet — desktop assets attach when one is published via `release-tauri.yml`. See `docs/NEXT_AGENT_HANDOFF.md` for the live state. Stack decisions, layer map, and dependency rules: `docs/ARCHITECTURE.md`. Real file ownership: `docs/MODULE_OWNERSHIP.md`.
 
 ## Runtime / commands
 

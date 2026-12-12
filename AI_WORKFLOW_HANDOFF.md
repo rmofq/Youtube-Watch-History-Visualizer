@@ -212,10 +212,16 @@ Record environment gotchas (base paths, env vars, runtime) in §6.
   `VITE_BASE=/Youtube-Watch-History-Visualizer/` confirmed against the remote)
   and Windows desktop releases via `.github/workflows/release-tauri.yml`
   (NSIS/MSI/standalone zip with pinned yt-dlp sidecar, on published Releases).
-- **Repository state:** branch `main` with initial governance commit
-  `e44c303` pushed to `origin` (`rmofq/Youtube-Watch-History-Visualizer`,
-  public); application work proceeds on `feat/youtube-watch-history-visualizer`
-  via PR. Reference project Lexinc (`C:\Projects\Lexinc`) remains read-only.
+- **Repository state:** branch `main` at `e44c303` (initial governance
+  commit) plus `6ea1e6e` (scaffold PR #1 squash-merge; feature branch
+  `feat/youtube-watch-history-visualizer` deleted) on `origin`
+  (`rmofq/Youtube-Watch-History-Visualizer`, public). GitHub Pages is
+  enabled (`build_type=workflow`) and the post-merge deploy is verified
+  green with the site/assets returning HTTP 200 — the first deploy failed
+  until Pages was enabled on the new repo, so `deploy.yml` now passes
+  `enablement: true` to `actions/configure-pages`. No GitHub Release has
+  been published yet. Future work branches from `main` via PR. Reference
+  project Lexinc (`C:\Projects\Lexinc`) remains read-only.
 
 ---
 
@@ -234,9 +240,10 @@ One bullet per hard-won lesson. Categories to watch for in any project:
   (so typecheck/tests pass on a clean clone) and regenerate via the build; add a
   dev watcher if files are dropped in by hand. Watch for line-ending phantom
   diffs on Windows (`git restore <file>` clears an empty diff). Here:
-  `docs/generated/*` indexes were committed in their zero-source initial state;
-  regenerate with `npx tsx scripts/generate-agent-context.ts` after scaffold
-  (needs scaffold devDependencies).
+  `docs/generated/*` indexes were committed in their zero-source initial state
+  at adoption, then regenerated with `npx tsx scripts/generate-agent-context.ts`
+  during the scaffold PR (24 file records, 0 import cycles); regenerate after
+  structural changes (needs devDependencies).
 - **Deploy-step races:** some deploy actions fetch a just-uploaded artifact and
   can fail transiently ("0 artifacts" / "duplicate artifact"). Re-running the
   _same_ run accumulates artifacts — start a **fresh** run instead (manual
@@ -262,9 +269,16 @@ One bullet per hard-won lesson. Categories to watch for in any project:
   downgrade the pin back to 20.
 - **Empty-repo start (resolved):** the first commit (`e44c303`, governance
   layer) landed directly on `main` as the bootstrap exception — a PR needs an
-  existing base — and was pushed to the new remote. All application work is on
-  `feat/youtube-watch-history-visualizer` via PR; never commit directly to
-  `main` thereafter.
+  existing base — and was pushed to the new remote. The scaffold application
+  work merged via PR #1 (`6ea1e6e`) and its feature branch was deleted; never
+  commit directly to `main` thereafter.
+- **Pages not enabled on a new repo (resolved):** the first post-merge Pages
+  deploy failed in `actions/configure-pages` ("Get Pages site failed …
+  HttpError: Not Found") because Pages had never been enabled on the new
+  repository. Enabled via the API (`POST /repos/{owner}/{repo}/pages` with
+  `build_type=workflow`), re-ran the deploy green, and set
+  `enablement: true` on the `configure-pages` step so a fresh repo
+  self-enables instead of failing the first deploy.
 - **No sync script exists (yet):** `CONTRIBUTING.md`'s marked shared
   merge-policy block was copied from Lexinc, but `C:\Projects\Sync-Contributing.ps1`
   and `C:\Projects\GITHUB_FLOW_TEMPLATE.md` do not exist at adoption time
@@ -295,11 +309,11 @@ One bullet per hard-won lesson. Categories to watch for in any project:
 
 ## 8. First actions in a new workspace (checklist)
 
-**Status for Youtube Watch History Visualizer (updated 2026-12-12 at
-scaffold):** items 1–5 done (pack adopted; remote created and initial `main`
+**Status for Youtube Watch History Visualizer (updated 2026-12-12
+post-merge):** items 1–5 done (pack adopted; remote created and initial `main`
 commit pushed; deps installed from the lockfile; §2 prompt run at adoption;
-validation green — see the scaffold PR); item 6 is the standing rule for all
-future work.
+validation green and scaffold PR #1 merged, Pages deploy verified); item 6 is
+the standing rule for all future work.
 
 1. Copy this pack in; create the §1 files that are missing; fill §5–§6.
 2. Install deps with the pinned runtime (`npm ci` / equivalent).
