@@ -11,18 +11,20 @@ a user's own YouTube watch history from a Google Takeout export (by day, month,
 and year in Philippine Time), including total video-length statistics, delivered
 as GitHub Pages + a Tauri Windows exe from one Vue 3/TypeScript codebase.
 
-Current state: the application is implemented at v0.1.0, merged to main
-via PR #1 (squash commit 6ea1e6e; the feature branch is deleted), and
-live on GitHub Pages:
+Current state: the application is implemented at v1.0.0 (first GitHub
+Release, built by release-tauri.yml with NSIS/MSI/standalone assets),
+merged to main (scaffold PR #1 `6ea1e6e` plus follow-up PRs; feature
+branches deleted), and live on GitHub Pages:
 https://rmofq.github.io/Youtube-Watch-History-Visualizer/ (deploy run
 48958323186 green after Pages was enabled with build_type=workflow;
-index + JS/CSS assets verified HTTP 200). No GitHub Release has been
-published yet — NSIS/MSI/standalone assets attach when a release is
-published (release-tauri.yml). The app is complete: Vue 3 + Vite + Pinia
+index + JS/CSS assets verified HTTP 200). The app is complete: Vue 3 + Vite + Pinia
 + Apache ECharts frontend, zip/JSON+HTML Takeout ingestion (rewatches
 preserved, search history ignored), PH-time analysis, Summary PNG window
-plus Detailed All/Year/Month/Day dashboard, yt-dlp sidecar lengths in
-the exe and optional BYO-key YouTube Data API lengths on the web, Tauri
+plus Detailed All/Year/Month/Day dashboard with timeline drill-down zoom
+(month → week → day → hour), re-importable backup CSV + on-device saved
+analysis, yt-dlp sidecar lengths in
+the exe (or BYO-key YouTube Data API as an explicit choice there too) and
+optional BYO-key YouTube Data API lengths on the web, Tauri
 2 shell (Lexinc pattern), Pages deploy workflow and release-tauri
 workflow. Do not start new work directly on main — always branch → PR.
 
@@ -84,12 +86,14 @@ Local-first/no backend; analyzed data + lengths persist only in the on-device sa
 
 ## Remaining work (in order)
 
-Scaffold validation, PR flow, merge, and Pages verification are all done
-(typecheck/lint/tests/build/build:pages green on the scaffold branch; local
-Tauri release build succeeded; PR #1 squash-merged; Pages deploy green and
-site/assets verified 200).
+Scaffold validation, PR flow, merge, Pages verification, and the v1.0.0
+GitHub Release are all done (typecheck/lint/tests/build/build:pages green
+on the scaffold branch; local Tauri release build succeeded; PR #1
+squash-merged; Pages deploy green and site/assets verified 200;
+release-tauri.yml builds NSIS/MSI/standalone assets for published Releases).
+For future releases: bump the version triple (`package.json`,
+`src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml` + lockfiles), move the
+CHANGELOG Unreleased section under the new tag heading, merge via PR, then
+publish the GitHub Release with the matching `vX.Y.Z` tag.
 
-1. Optional, only when the user invokes `-release`: publish the v0.1.0
-   GitHub Release (tag must match the version triple) so
-   `release-tauri.yml` builds and attaches the NSIS/MSI/standalone assets.
-2. Optional follow-ups only when asked: clean-machine yt-dlp coverage check (Deno JS-runtime need), live data-API key smoke test, real HTML-format sample parser hardening, code-signing, license file.
+1. Optional follow-ups only when asked: clean-machine yt-dlp coverage check (Deno JS-runtime need), live data-API key smoke test, real HTML-format sample parser hardening, code-signing, license file.

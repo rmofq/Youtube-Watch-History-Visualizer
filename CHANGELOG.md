@@ -2,9 +2,11 @@
 
 ## Unreleased
 
+## v1.0.0 — 2026-12-12
+
 ### Added
 
-- Initial application scaffold and full feature implementation (v0.1.0): Vue 3 + TypeScript + Vite + Pinia frontend with Apache ECharts visualizations
+- Initial application scaffold and full feature implementation: Vue 3 + TypeScript + Vite + Pinia frontend with Apache ECharts visualizations
 - Google Takeout ingestion for `watch-history.json` and `watch-history.html`, raw-file and multi-zip/split-archive drops, with rewatches preserved as separate watch events and search history ignored
 - All-time / by-year / by-month / by-day detailed dashboard (Philippine Time bucketing): dual-axis watch + video-length timelines, calendar heatmap, weekday × hour heatmap, channel rankings/treemap/donut, duration histogram, most-rewatched and longest-video tables, filters, and CSV export
 - Shareable Summary window with a manually entered name/email heading (“{name}’s Watch History”) and one-click PNG download (titles opt-in only)

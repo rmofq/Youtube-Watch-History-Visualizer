@@ -429,6 +429,12 @@ function downloadCsv(): void {
       <template v-if="scope === 'all'">
         <div class="card">
           <h3>{{ zoomTitle }}</h3>
+          <p
+            class="muted small zoom-tip"
+            title="Click a bar or point to zoom in: month → week → day → hours. Hover a bar to see its stats plus this hint; hover the breadcrumb and Zoom out buttons above the chart for explanations. Use Zoom out or a breadcrumb to go back."
+          >
+            Tip: click a bar to zoom in — month → week → day → hours. Hover a bar for its tooltip.
+          </p>
           <div class="zoom-controls">
             <button
               type="button"
