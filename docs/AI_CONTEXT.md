@@ -4,7 +4,7 @@ How this workspace fits together. Read this after `AGENTS.md` / `CONTRIBUTING.md
 
 ## What this project is
 
-**Youtube Watch History Visualizer** — a local-first tool that visualizes a user's own YouTube watch history from a Google Takeout export: watches and total video length by day, month, and year (Philippine Time), plus a shareable PNG summary. Ships as a GitHub Pages web app and a Tauri Windows exe from one Vue/TypeScript codebase. No backend; history records are never persisted or uploaded.
+**Youtube Watch History Visualizer** — a local-first tool that visualizes a user's own YouTube watch history from a Google Takeout export: watches and total video length by day, month, and year (Philippine Time), plus a shareable PNG summary. Ships as a GitHub Pages web app and a Tauri Windows exe from one Vue/TypeScript codebase. No backend and nothing is uploaded; after import, the analyzed watches + fetched lengths are saved only on-device (`src/state/savedAnalysis.ts`, fingerprint-matched, deletable) so the same visualization can be restored and known lengths reused without spending API quota again. The app's own backup CSV export (Detailed view) is re-importable like a Takeout file and carries known lengths with it.
 
 GitHub remote: `rmofq/Youtube-Watch-History-Visualizer` (public, for Pages). Pages URL: `https://rmofq.github.io/Youtube-Watch-History-Visualizer/` (`VITE_BASE=/Youtube-Watch-History-Visualizer/`, exact case confirmed).
 
@@ -29,8 +29,8 @@ Node **24 LTS** is the pinned CI runtime (`engines >=22` locally; Node 20 is EOL
 
 ## Where things live (one line each)
 
-- Entry/composition root: `src/main.ts`, `src/App.vue`, `src/state/store.ts` (Pinia)
-- Ingestion: `src/ingestion/model.ts` (contract + PH-time helpers), `takeout.ts` (zip/JSON/HTML), `videoLengths.ts` (Data API + yt-dlp providers), `demo.ts`
+- Entry/composition root: `src/main.ts`, `src/App.vue`, `src/state/store.ts` (Pinia; saved-analysis snapshot in `src/state/savedAnalysis.ts`)
+- Ingestion: `src/ingestion/model.ts` (contract + PH-time helpers), `takeout.ts` (zip/JSON/HTML), `csv.ts` (re-importable backup CSV build/parse), `videoLengths.ts` (provider choice resolver + Data API + yt-dlp providers), `demo.ts`
 - Analysis: `src/analysis/aggregates.ts` (pure statistics; rewatches preserved, coverage-aware lengths)
 - Visualization: `src/visualization/*` (ECharts registration, option builders, formatting) + `src/components/*` (ImportPanel, LengthSettings, SummaryView, DetailedView)
 - Desktop: `src-tauri/src/lib.rs` (dialog read + yt-dlp length command), `src-tauri/tauri.conf.json`

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatLengthSeconds, monthLabel, summaryTitle } from "./format";
+import { formatLengthSeconds, monthLabel, summaryTitle, videoThumbnailUrl } from "./format";
 
 describe("visualization format helpers", () => {
   it("formats lengths compactly", () => {
@@ -17,5 +17,14 @@ describe("visualization format helpers", () => {
 
   it("labels months readably", () => {
     expect(monthLabel("2026-12")).toBe("Dec 2026");
+  });
+
+  it("builds thumbnail URLs only for plain video IDs", () => {
+    expect(videoThumbnailUrl("abc123XYZ_-")).toBe(
+      "https://i.ytimg.com/vi/abc123XYZ_-/mqdefault.jpg",
+    );
+    expect(videoThumbnailUrl("demo-123")).toBeNull();
+    expect(videoThumbnailUrl("https://youtu.be/abc123XYZ_-")).toBeNull();
+    expect(videoThumbnailUrl("")).toBeNull();
   });
 });

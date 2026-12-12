@@ -1,7 +1,7 @@
 <!-- GENERATED FILE — DO NOT EDIT MANUALLY. Regenerate with: npx tsx scripts/generate-agent-context.ts -->
 # Import Graph
 
-Generated: 2026-12-12T09:19:23.524Z
+Generated: 2026-12-12T10:50:45.934Z
 Source: scripts/generate-agent-context.ts
 
 Actual import relationships between source files, resolved relative to the repository root.
@@ -22,6 +22,7 @@ Actual import relationships between source files, resolved relative to the repos
 
 ### src/components/DetailedView.vue
 - → src\analysis\aggregates.ts
+- → src\ingestion\csv.ts
 - → src\ingestion\model.ts
 - → src\state\store.ts
 - → src\visualization\chartOptions.ts
@@ -31,8 +32,10 @@ Actual import relationships between source files, resolved relative to the repos
 ### src/components/ImportPanel.vue
 - → src\ingestion\takeout.ts
 - → src\state\store.ts
+- → src\visualization\format.ts
 
 ### src/components/LengthSettings.vue
+- → src\ingestion\videoLengths.ts
 - → src\state\store.ts
 - → src\visualization\format.ts
 
@@ -42,6 +45,13 @@ Actual import relationships between source files, resolved relative to the repos
 - → src\state\store.ts
 - → src\visualization\format.ts
 
+### src/ingestion/csv.test.ts
+- → src\ingestion\csv.ts
+- → src\ingestion\model.ts
+
+### src/ingestion/csv.ts
+- → src\ingestion\model.ts
+
 ### src/ingestion/demo.ts
 - → src\ingestion\model.ts
 
@@ -50,10 +60,18 @@ Actual import relationships between source files, resolved relative to the repos
 - → src\ingestion\takeout.ts
 
 ### src/ingestion/takeout.ts
+- → src\ingestion\csv.ts
 - → src\ingestion\model.ts
 
 ### src/ingestion/videoLengths.test.ts
 - → src\ingestion\videoLengths.ts
+
+### src/state/savedAnalysis.test.ts
+- → src\ingestion\model.ts
+- → src\state\savedAnalysis.ts
+
+### src/state/savedAnalysis.ts
+- → src\ingestion\model.ts
 
 ### src/state/store.ts
 - → src\analysis\aggregates.ts
@@ -61,6 +79,7 @@ Actual import relationships between source files, resolved relative to the repos
 - → src\ingestion\model.ts
 - → src\ingestion\takeout.ts
 - → src\ingestion\videoLengths.ts
+- → src\state\savedAnalysis.ts
 
 ### src/visualization/chartOptions.ts
 - → src\analysis\aggregates.ts

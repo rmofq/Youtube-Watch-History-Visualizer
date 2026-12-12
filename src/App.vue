@@ -159,7 +159,7 @@ async function onNativeDialog(): Promise<void> {
           ref="replaceInput"
           type="file"
           multiple
-          accept=".zip,.json,.html,.htm,application/zip,application/json,text/html"
+          accept=".zip,.json,.html,.htm,.csv,application/zip,application/json,text/html,text/csv"
           hidden
           @change="onReplaceSelected"
         >
@@ -178,9 +178,12 @@ async function onNativeDialog(): Promise<void> {
 
     <footer class="muted footer">
       Privacy: your Takeout file is parsed only in this browser/app window. Nothing is uploaded to a
-      server owned by this project. Video-length lookups send only distinct video IDs to YouTube
-      (desktop: bundled yt-dlp; web: optional YouTube Data API with your own key). All calendar
-      bucketing uses Philippine Time (Asia/Manila).
+      server owned by this project. After import, your analyzed data and fetched video lengths are
+      saved only on this device so the same visualization can be restored without re-importing or
+      re-fetching; delete it anytime with “Delete saved analysis” or “Clear data”. Video-length
+      lookups send only distinct video IDs to YouTube (desktop exe: bundled yt-dlp or your own
+      YouTube Data API key — your choice; web: optional YouTube Data API with your own key). All
+      calendar bucketing uses Philippine Time (Asia/Manila).
     </footer>
   </div>
 </template>

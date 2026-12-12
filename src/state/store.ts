@@ -8,9 +8,19 @@ import {
   fetchLengthsViaYtDlp,
   isTauriRuntime,
   pickTakeoutFileViaDialog,
+  resolveLengthProvider,
   type LengthFetchProgress,
+  type LengthProviderPreference,
 } from "../ingestion/videoLengths";
 import type { WatchEvent } from "../ingestion/model";
+import {
+  deleteSavedAnalysisStorage,
+  fingerprintEvents,
+  loadSavedAnalysis,
+  saveSavedAnalysis,
+  toSavedAnalysisInfo,
+  type SavedAnalysisInfo,
+} from "./savedAnalysis";
 import { computeOverview } from "../analysis/aggregates";
 
 const PREF_KEYS = {
@@ -19,6 +29,7 @@ const PREF_KEYS = {
   apiKey: "ywhv.apiKey",
   rememberApiKey: "ywhv.rememberApiKey",
   proxy: "ywhv.proxy",
+  lengthProvider: "ywhv.lengthProvider",
   lastDirectory: "ywhv.lastDirectory",
   lengthCache: "ywhv.lengthCache",
 } as const;
@@ -60,6 +71,11 @@ function saveLengthCache(cache: Record<string, number>): void {
   writePref(PREF_KEYS.lengthCache, JSON.stringify(cache));
 }
 
+function loadLengthProviderPreference(): LengthProviderPreference {
+  const raw = readPref(PREF_KEYS.lengthProvider);
+  return raw === "ytdlp" || raw === "dataApi" ? raw : "auto";
+}
+
 export const useHistoryStore = defineStore("history", () => {
   const events = ref<WatchEvent[]>([]);
   const lengths = ref<Record<string, number>>({});
@@ -69,12 +85,15 @@ export const useHistoryStore = defineStore("history", () => {
   const parseWarnings = ref<string[]>([]);
   const sourceLabel = ref<string>("");
   const isDemo = ref(false);
+  const savedAnalysisInfo = ref<SavedAnalysisInfo | null>(toSavedAnalysisInfo(loadSavedAnalysis()));
+  const importMatchesSaved = ref(false);
 
   const username = ref(readPref(PREF_KEYS.username) ?? "");
   const rememberUsername = ref(readPref(PREF_KEYS.rememberUsername) === "1");
   const apiKey = ref(readPref(PREF_KEYS.apiKey) ?? "");
   const rememberApiKey = ref(readPref(PREF_KEYS.rememberApiKey) === "1");
   const proxy = ref(readPref(PREF_KEYS.proxy) ?? "");
+  const lengthProvider = ref<LengthProviderPreference>(loadLengthProviderPreference());
   const lastDirectory = ref<string | null>(readPref(PREF_KEYS.lastDirectory));
 
   const lengthStatus = ref<"idle" | "fetching" | "done" | "error">("idle");
@@ -118,14 +137,74 @@ export const useHistoryStore = defineStore("history", () => {
     writePref(PREF_KEYS.proxy, value);
   }
 
-  function applyCachedLengths(videoIds: string[]): void {
+  function setLengthProvider(value: LengthProviderPreference): void {
+    lengthProvider.value = value;
+    writePref(PREF_KEYS.lengthProvider, value);
+  }
+
+  function mergeKnownLengths(
+    videoIds: string[],
+    fileLengths: Record<string, number>,
+  ): Record<string, number> {
     const cache = loadLengthCache();
+    const saved = loadSavedAnalysis();
     const merged: Record<string, number> = {};
     for (const id of videoIds) {
-      const cached = cache[id];
-      if (cached !== undefined) merged[id] = cached;
+      const fromFile = fileLengths[id];
+      if (fromFile !== undefined && Number.isFinite(fromFile) && fromFile > 0) {
+        merged[id] = fromFile;
+      }
+      if (cache[id] !== undefined) merged[id] = cache[id];
+      if (saved?.lengths[id] !== undefined) merged[id] = saved.lengths[id];
     }
-    lengths.value = merged;
+    saveLengthCache({ ...cache, ...merged });
+    return merged;
+  }
+
+  function saveCurrentAnalysis(): boolean {
+    if (events.value.length === 0 || isDemo.value) return false;
+    const snapshot = {
+      version: 1 as const,
+      savedAtMs: Date.now(),
+      fingerprint: fingerprintEvents(events.value),
+      sourceLabel: sourceLabel.value,
+      events: events.value,
+      lengths: { ...lengths.value },
+    };
+    if (!saveSavedAnalysis(snapshot)) return false;
+    savedAnalysisInfo.value = toSavedAnalysisInfo(snapshot);
+    return true;
+  }
+
+  function restoreSavedAnalysis(): boolean {
+    const snapshot = loadSavedAnalysis();
+    if (!snapshot) {
+      savedAnalysisInfo.value = null;
+      return false;
+    }
+    const ids = [...new Set(snapshot.events.map((e) => e.videoId))];
+    events.value = snapshot.events;
+    lengths.value = mergeKnownLengths(ids, snapshot.lengths);
+    sourceLabel.value = snapshot.sourceLabel || "Saved analysis";
+    isDemo.value = false;
+    parseSkipped.value = 0;
+    parseWarnings.value = [
+      "Restored your saved analysis from this device — no file import or length fetching was needed.",
+    ];
+    errorMessage.value = null;
+    importMatchesSaved.value = true;
+    savedAnalysisInfo.value = toSavedAnalysisInfo(snapshot);
+    lengthStatus.value = "idle";
+    lengthErrors.value = [];
+    lengthProgress.value = null;
+    status.value = "ready";
+    return true;
+  }
+
+  function clearSavedAnalysis(): void {
+    deleteSavedAnalysisStorage();
+    savedAnalysisInfo.value = null;
+    importMatchesSaved.value = false;
   }
 
   async function importFiles(inputs: InputFile[]): Promise<void> {
@@ -137,7 +216,7 @@ export const useHistoryStore = defineStore("history", () => {
       if (result.events.length === 0) {
         status.value = "error";
         errorMessage.value =
-          "No watch events found. Make sure the file is a Google Takeout watch-history.json inside a zip (or watch-history.html).";
+          "No watch events found. Make sure the file is a Google Takeout watch-history.json inside a zip (or watch-history.html), or a backup CSV exported from this app.";
         parseWarnings.value = result.warnings;
         parseSkipped.value = result.skipped;
         return;
@@ -147,11 +226,15 @@ export const useHistoryStore = defineStore("history", () => {
       parseWarnings.value = result.warnings;
       sourceLabel.value = inputs.map((i) => i.name).join(", ");
       isDemo.value = false;
-      applyCachedLengths([...new Set(result.events.map((e) => e.videoId))]);
+      const videoIds = [...new Set(result.events.map((e) => e.videoId))];
+      importMatchesSaved.value =
+        loadSavedAnalysis()?.fingerprint === fingerprintEvents(result.events);
+      lengths.value = mergeKnownLengths(videoIds, result.lengths ?? {});
       lengthStatus.value = "idle";
       lengthErrors.value = [];
       lengthProgress.value = null;
       status.value = "ready";
+      saveCurrentAnalysis();
     } catch (error) {
       status.value = "error";
       errorMessage.value = error instanceof Error ? error.message : String(error);
@@ -184,6 +267,7 @@ export const useHistoryStore = defineStore("history", () => {
     parseWarnings.value = ["Synthetic demo data — no real watch history loaded."];
     sourceLabel.value = "Synthetic demo data";
     isDemo.value = true;
+    importMatchesSaved.value = false;
     lengthStatus.value = "done";
     lengthErrors.value = [];
     lengthProgress.value = null;
@@ -196,6 +280,7 @@ export const useHistoryStore = defineStore("history", () => {
     lengths.value = {};
     status.value = "idle";
     errorMessage.value = null;
+    clearSavedAnalysis();
     parseSkipped.value = 0;
     parseWarnings.value = [];
     sourceLabel.value = "";
@@ -222,21 +307,29 @@ export const useHistoryStore = defineStore("history", () => {
       lengthProgress.value = progress;
     };
     try {
-      const result = isTauriRuntime()
-        ? await fetchLengthsViaYtDlp(missing, proxy.value || null, onProgress)
-        : apiKey.value.trim().length > 0
-          ? await fetchLengthsViaDataApi(missing, apiKey.value.trim(), {
-              signal: lengthAbort.signal,
-              onProgress,
-            })
-          : (() => {
-              throw new Error(
-                "Video lengths are not available yet: in the desktop exe they are fetched with yt-dlp (no setup); in the web version add a YouTube Data API key in length settings.",
-              );
-            })();
+      const provider = resolveLengthProvider(lengthProvider.value, {
+        isTauri: isTauriRuntime(),
+        hasApiKey: apiKey.value.trim().length > 0,
+      });
+      const result =
+        provider === "ytdlp"
+          ? await fetchLengthsViaYtDlp(missing, proxy.value || null, onProgress)
+          : provider === "dataApi"
+            ? await fetchLengthsViaDataApi(missing, apiKey.value.trim(), {
+                signal: lengthAbort.signal,
+                onProgress,
+              })
+            : (() => {
+                throw new Error(
+                  lengthProvider.value === "dataApi"
+                    ? "Add your YouTube Data API key in length settings, or choose Automatic (yt-dlp in the desktop exe, no key needed)."
+                    : "Video lengths are not available yet: in the desktop exe they are fetched with yt-dlp (no setup); in the web version add a YouTube Data API key in length settings.",
+                );
+              })();
       lengths.value = { ...lengths.value, ...result.lengths };
       const cache = loadLengthCache();
       saveLengthCache({ ...cache, ...result.lengths });
+      saveCurrentAnalysis();
       lengthErrors.value = [
         ...result.errors,
         ...(result.unknownIds.length > 0
@@ -274,11 +367,14 @@ export const useHistoryStore = defineStore("history", () => {
     parseWarnings,
     sourceLabel,
     isDemo,
+    savedAnalysisInfo,
+    importMatchesSaved,
     username,
     rememberUsername,
     apiKey,
     rememberApiKey,
     proxy,
+    lengthProvider,
     lastDirectory,
     lengthStatus,
     lengthProgress,
@@ -293,9 +389,12 @@ export const useHistoryStore = defineStore("history", () => {
     setApiKey,
     setRememberApiKey,
     setProxy,
+    setLengthProvider,
     importFiles,
     importViaNativeDialog,
     loadDemo,
+    restoreSavedAnalysis,
+    clearSavedAnalysis,
     clearAll,
     fetchLengths,
     cancelFetchLengths,
