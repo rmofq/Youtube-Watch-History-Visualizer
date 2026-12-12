@@ -21,7 +21,7 @@ Navigation aid — `docs/generated/` indexes are regenerated from the actual tre
 | `src/components/ImportPanel.vue`    | Dropzone + file pickers + demo button                                                              |
 | `src/components/LengthSettings.vue` | Length-fetch controls, key/proxy preferences, progress/coverage                                    |
 | `src/components/SummaryView.vue`    | Shareable summary card, PNG export                                                                 |
-| `src/components/DetailedView.vue`   | All/Year/Month/Day scopes, charts, tables, day list, CSV export                                    |
+| `src/components/DetailedView.vue`   | All/Year/Month/Day scopes, charts, tables, day list, backup CSV export                             |
 
 ## Desktop shell
 

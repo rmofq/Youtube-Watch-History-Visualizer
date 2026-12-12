@@ -12,6 +12,20 @@ export interface LengthFetchResult {
 
 export type ProgressCallback = (progress: LengthFetchProgress) => void;
 
+export type LengthProviderPreference = "auto" | "ytdlp" | "dataApi";
+
+export type ResolvedLengthProvider = "ytdlp" | "dataApi";
+
+export function resolveLengthProvider(
+  preference: LengthProviderPreference,
+  context: { isTauri: boolean; hasApiKey: boolean },
+): ResolvedLengthProvider | null {
+  if (preference === "dataApi") return context.hasApiKey ? "dataApi" : null;
+  if (preference === "ytdlp") return context.isTauri ? "ytdlp" : null;
+  if (context.isTauri) return "ytdlp";
+  return context.hasApiKey ? "dataApi" : null;
+}
+
 export function parseIso8601DurationSeconds(value: string): number | null {
   const match = value.match(/^P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+(?:\.\d+)?)S)?)?$/);
   if (!match) return null;
@@ -200,7 +214,7 @@ export async function pickTakeoutFileViaDialog(
     multiple: false,
     directory: false,
     defaultPath: defaultDirectory ?? undefined,
-    filters: [{ name: "Google Takeout", extensions: ["zip", "json", "html"] }],
+    filters: [{ name: "Watch history files", extensions: ["zip", "json", "html", "htm", "csv"] }],
   });
   if (typeof selected !== "string") return null;
   const result = await invoke<{ base64: string; directory: string; fileName: string }>(

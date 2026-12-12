@@ -13,8 +13,8 @@ import {
   hourlyDistribution,
   lengthOf,
   weekdayDistribution,
-  type BucketStat,
 } from "../analysis/aggregates";
+import { buildWatchHistoryCsv } from "../ingestion/csv";
 import { phParts } from "../ingestion/model";
 import {
   calendarHeatmapOption,
@@ -34,6 +34,7 @@ import {
   formatPercent,
   formatTimePH,
   monthLabel,
+  videoThumbnailUrl,
 } from "../visualization/format";
 
 type Scope = "all" | "year" | "month" | "day";
@@ -224,32 +225,12 @@ function clearFilters(): void {
 }
 
 function downloadCsv(): void {
-  let rows: string[];
-  if (scope.value === "day") {
-    rows = ["hour,watches"];
-    hourlyDistribution(scopedEvents.value).forEach((count, hour) => rows.push(`${hour},${count}`));
-  } else {
-    const granularity = scope.value === "month" ? "day" : "month";
-    const buckets: BucketStat[] = bucketize(scopedEvents.value, lengths.value, granularity);
-    rows = ["bucket,watches,distinct_videos,rewatches,known_length_watches,total_length_seconds"];
-    for (const b of buckets) {
-      rows.push(
-        [
-          b.key,
-          b.watches,
-          b.distinctVideos,
-          b.rewatches,
-          b.knownLengthWatches,
-          Math.round(b.totalLengthSeconds),
-        ].join(","),
-      );
-    }
-  }
-  const blob = new Blob([rows.join("\n")], { type: "text/csv" });
+  const csv = buildWatchHistoryCsv(scopedEvents.value, lengths.value);
+  const blob = new Blob([csv], { type: "text/csv" });
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
-  link.download = `watch-history-${scope.value}.csv`;
+  link.download = `youtube-watch-history-${scope.value}-backup.csv`;
   link.click();
   URL.revokeObjectURL(url);
 }
@@ -317,9 +298,10 @@ function downloadCsv(): void {
         <button
           type="button"
           class="secondary"
+          title="Exports every watch in the current scope/filters plus known video lengths. This CSV can be imported back into the app like a Takeout file — no API quota needed for lengths already included."
           @click="downloadCsv"
         >
-          Export CSV
+          Export backup CSV
         </button>
       </div>
     </div>
@@ -540,6 +522,22 @@ function downloadCsv(): void {
               :key="`${event.watchedAtMs}-${index}`"
               class="day-row"
             >
+              <a
+                v-if="videoThumbnailUrl(event.videoId)"
+                class="thumb-link"
+                :href="event.url || undefined"
+                target="_blank"
+                rel="noopener noreferrer"
+                :aria-label="event.title"
+              >
+                <img
+                  class="video-thumb"
+                  :src="videoThumbnailUrl(event.videoId) ?? undefined"
+                  alt=""
+                  loading="lazy"
+                  referrerpolicy="no-referrer"
+                >
+              </a>
               <span class="day-time">{{ formatTimePH(event.watchedAtMs) }}</span>
               <span class="day-main">
                 <a
@@ -549,7 +547,7 @@ function downloadCsv(): void {
                 >{{
                   event.title
                 }}</a>
-                <span class="muted"> · {{ channelOf(event) }}</span>
+                <span class="muted day-channel">Channel: {{ channelOf(event) }}</span>
               </span>
               <span class="badge">{{ formatLengthSeconds(lengthOf(event, lengths)) }}</span>
               <span
@@ -624,6 +622,14 @@ function downloadCsv(): void {
                 :key="video.videoId"
               >
                 <td>
+                  <img
+                    v-if="videoThumbnailUrl(video.videoId)"
+                    class="video-thumb table-thumb"
+                    :src="videoThumbnailUrl(video.videoId) ?? undefined"
+                    alt=""
+                    loading="lazy"
+                    referrerpolicy="no-referrer"
+                  >
                   <a
                     :href="video.url || undefined"
                     target="_blank"
@@ -663,6 +669,14 @@ function downloadCsv(): void {
                 :key="video.videoId"
               >
                 <td>
+                  <img
+                    v-if="videoThumbnailUrl(video.videoId)"
+                    class="video-thumb table-thumb"
+                    :src="videoThumbnailUrl(video.videoId) ?? undefined"
+                    alt=""
+                    loading="lazy"
+                    referrerpolicy="no-referrer"
+                  >
                   <a
                     :href="video.url || undefined"
                     target="_blank"
@@ -770,6 +784,31 @@ function downloadCsv(): void {
 .day-main {
   flex: 1;
   min-width: 220px;
+}
+
+.day-channel {
+  display: block;
+  margin-top: 2px;
+}
+
+.thumb-link {
+  flex: none;
+  line-height: 0;
+}
+
+.video-thumb {
+  width: 112px;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: #020617;
+}
+
+.table-thumb {
+  width: 80px;
+  margin-right: 10px;
+  vertical-align: middle;
 }
 
 .small {

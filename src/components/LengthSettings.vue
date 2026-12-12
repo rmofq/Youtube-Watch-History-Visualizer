@@ -2,19 +2,23 @@
 import { computed } from "vue";
 import { storeToRefs } from "pinia";
 import { useHistoryStore } from "../state/store";
-import { formatCount, formatPercent } from "../visualization/format";
+import type { LengthProviderPreference } from "../ingestion/videoLengths";
+import { formatCount, formatDateTimePH, formatPercent } from "../visualization/format";
 
 const store = useHistoryStore();
 const {
   apiKey,
   rememberApiKey,
   proxy,
+  lengthProvider,
   lengthStatus,
   lengthProgress,
   lengthErrors,
   tauriRuntime,
   lengthCacheCount,
   overview,
+  savedAnalysisInfo,
+  importMatchesSaved,
 } = storeToRefs(store);
 
 const missingCount = computed(
@@ -24,6 +28,20 @@ const progressPercent = computed(() => {
   const progress = lengthProgress.value;
   if (!progress || progress.total === 0) return 0;
   return Math.round((progress.done / progress.total) * 100);
+});
+
+const showApiKeyField = computed(() => lengthProvider.value !== "ytdlp");
+const showProxyField = computed(() => tauriRuntime.value && lengthProvider.value !== "dataApi");
+const providerHint = computed(() => {
+  if (lengthProvider.value === "dataApi") {
+    return "Lengths will be fetched with the YouTube Data API using your key below — this works in both the web version and the desktop exe.";
+  }
+  if (lengthProvider.value === "ytdlp") {
+    return "Desktop exe: lengths are fetched automatically with the bundled yt-dlp — no setup needed.";
+  }
+  return tauriRuntime.value
+    ? "Desktop exe (automatic): lengths are fetched with the bundled yt-dlp — no setup needed. Choose the Data API option below if you prefer your own key."
+    : "Web version: add a YouTube Data API key below to fetch lengths (batched, free quota is plenty for personal use).";
 });
 
 function onApiKeyInput(event: Event): void {
@@ -36,6 +54,10 @@ function onRememberKeyChange(event: Event): void {
 
 function onProxyInput(event: Event): void {
   store.setProxy((event.target as HTMLInputElement).value);
+}
+
+function onLengthProviderChange(event: Event): void {
+  store.setLengthProvider((event.target as HTMLSelectElement).value as LengthProviderPreference);
 }
 </script>
 
@@ -52,6 +74,27 @@ function onProxyInput(event: Event): void {
       <strong>{{ formatPercent(overview.lengthCoverage) }}</strong> of
       {{ formatCount(overview.totalWatches) }} watches have a known length.
       {{ lengthCacheCount }} lengths cached on this device.
+    </p>
+    <p
+      v-if="importMatchesSaved"
+      class="muted"
+    >
+      ✓ Same data as your saved analysis — known lengths were reused from this device, without using
+      API quota for them.
+    </p>
+    <p
+      v-if="savedAnalysisInfo"
+      class="muted"
+    >
+      Saved analysis on this device: {{ formatCount(savedAnalysisInfo.eventCount) }} watches, saved
+      {{ formatDateTimePH(savedAnalysisInfo.savedAtMs) }}.
+      <button
+        type="button"
+        class="ghost"
+        @click="store.clearSavedAnalysis"
+      >
+        Delete saved analysis
+      </button>
     </p>
 
     <div class="row">
@@ -71,11 +114,7 @@ function onProxyInput(event: Event): void {
         Cancel
       </button>
       <span class="muted">
-        {{
-          tauriRuntime
-            ? "Desktop exe: lengths are fetched automatically with the bundled yt-dlp — no setup needed."
-            : "Web version: add a YouTube Data API key below to fetch lengths (batched, free quota is plenty for personal use)."
-        }}
+        {{ providerHint }}
       </span>
     </div>
 
@@ -109,11 +148,27 @@ function onProxyInput(event: Event): void {
     </div>
 
     <div class="grid">
+      <label class="field">
+        How should video lengths be fetched?
+        <select
+          :value="lengthProvider"
+          @change="onLengthProviderChange"
+        >
+          <option value="auto">Automatic — desktop exe: built-in yt-dlp; web: key below</option>
+          <option
+            value="ytdlp"
+            :disabled="!tauriRuntime"
+          >
+            Built-in yt-dlp — desktop exe only, no key needed
+          </option>
+          <option value="dataApi">YouTube Data API — your own key (web and desktop exe)</option>
+        </select>
+      </label>
       <label
-        v-if="!tauriRuntime"
+        v-if="showApiKeyField"
         class="field"
       >
-        YouTube Data API key (optional, web version)
+        YouTube Data API key (optional)
         <input
           type="password"
           autocomplete="off"
@@ -123,7 +178,7 @@ function onProxyInput(event: Event): void {
         >
       </label>
       <label
-        v-if="!tauriRuntime"
+        v-if="showApiKeyField"
         class="remember"
       >
         <input
@@ -134,7 +189,7 @@ function onProxyInput(event: Event): void {
         Remember this key on this device
       </label>
       <label
-        v-if="tauriRuntime"
+        v-if="showProxyField"
         class="field"
       >
         Proxy for yt-dlp (optional, desktop only)

@@ -1,5 +1,29 @@
 import { describe, expect, it, vi } from "vitest";
-import { fetchLengthsViaDataApi, parseIso8601DurationSeconds } from "./videoLengths";
+import {
+  fetchLengthsViaDataApi,
+  parseIso8601DurationSeconds,
+  resolveLengthProvider,
+} from "./videoLengths";
+
+describe("resolveLengthProvider", () => {
+  it("defaults to yt-dlp on desktop and the Data API on the web", () => {
+    expect(resolveLengthProvider("auto", { isTauri: true, hasApiKey: false })).toBe("ytdlp");
+    expect(resolveLengthProvider("auto", { isTauri: true, hasApiKey: true })).toBe("ytdlp");
+    expect(resolveLengthProvider("auto", { isTauri: false, hasApiKey: true })).toBe("dataApi");
+    expect(resolveLengthProvider("auto", { isTauri: false, hasApiKey: false })).toBeNull();
+  });
+
+  it("honors explicit choices in the desktop exe", () => {
+    expect(resolveLengthProvider("dataApi", { isTauri: true, hasApiKey: true })).toBe("dataApi");
+    expect(resolveLengthProvider("dataApi", { isTauri: true, hasApiKey: false })).toBeNull();
+    expect(resolveLengthProvider("ytdlp", { isTauri: true, hasApiKey: true })).toBe("ytdlp");
+  });
+
+  it("rejects yt-dlp outside the desktop exe", () => {
+    expect(resolveLengthProvider("ytdlp", { isTauri: false, hasApiKey: true })).toBeNull();
+    expect(resolveLengthProvider("dataApi", { isTauri: false, hasApiKey: true })).toBe("dataApi");
+  });
+});
 
 describe("parseIso8601DurationSeconds", () => {
   it("parses YouTube contentDetails durations", () => {

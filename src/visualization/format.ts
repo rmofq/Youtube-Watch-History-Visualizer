@@ -95,3 +95,8 @@ export function summaryTitle(username: string): string {
 export function csvEscape(value: string): string {
   return /[",\n]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value;
 }
+
+export function videoThumbnailUrl(videoId: string): string | null {
+  if (videoId.startsWith("demo-") || !/^[A-Za-z0-9_-]+$/.test(videoId)) return null;
+  return `https://i.ytimg.com/vi/${videoId}/mqdefault.jpg`;
+}

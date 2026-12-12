@@ -12,9 +12,14 @@
 - Tauri 2 Windows shell adapted from the Lexinc reference implementation (minimal Rust commands for native file picking and yt-dlp lengths), checksum-pinned yt-dlp sidecar fetching for local dev and CI, and a `release-tauri.yml` workflow that attaches NSIS/MSI/standalone assets to GitHub Releases with version-triple verification
 - GitHub repository initiated at `rmofq/Youtube-Watch-History-Visualizer`; Pages deploy workflow updated to the Node 24 LTS pin and activated via the `build:pages` script with the confirmed exact-case `VITE_BASE` subpath
 - Vitest suite covering ingestion (JSON/HTML, rewatches, malformed rows), Philippine-Time bucketing, aggregates/streaks/coverage, Data API batching/quota handling, and formatting; codebase docs (`ARCHITECTURE.md`, `MODULE_OWNERSHIP.md`, `AI_CONTEXT.md`, `CODEBASE_MAP.md`, handoffs) updated to the real implementation and generated indexes regenerated
+- Video-length provider choice in **Video lengths** settings: Automatic (desktop exe defaults to bundled yt-dlp, web uses your key), explicit built-in yt-dlp (exe only), or explicit YouTube Data API with your own key (web and exe) — persisted on-device
+- Re-importable backup CSV: “Export backup CSV” now writes every watch in the current scope/filters plus known video lengths (UTC + Philippine-Time timestamps, title, video ID, URL, channel), and the importer accepts the exported `.csv` (raw or inside a zip) exactly like a Takeout file, restoring lengths from the file with no API quota spent
+- On-device saved analysis: after import/fetch, the analyzed watches + lengths are saved only on your device (fingerprint-matched); re-importing the same data reuses known lengths and notes the match, and the import screen offers “Restore saved visualization” / “Delete saved analysis”
+- Video thumbnails (from each video ID) and explicit channel labels in the Detailed day list and most-rewatched/longest tables; Summary card unchanged (no titles/thumbnails by default)
 
 ### Changed
 
+- CSV export redesigned from per-scope aggregate buckets to a full backup file (every watch in scope plus known lengths) that the app can import back as a data source; aggregates are recomputed from the imported events
 - Post-merge handoff/state docs (`docs/NEXT_AGENT_HANDOFF.md`, `docs/AI_CONTEXT.md`, `AI_WORKFLOW_HANDOFF.md`) updated to the merged `main` state (scaffold PR #1, live Pages site), and the Pages workflow hardened with `actions/configure-pages` `enablement: true` after the first deploy failed because Pages was not yet enabled on the new repository
 - Renamed the project and folder from "Youtube History Visualizer" to "Youtube Watch History Visualizer"; updated all internal references including the provisional Pages `VITE_BASE` in `.github/workflows/deploy.yml` (subsequently confirmed against the created remote)
 - CI Node pin updated from 20 (end-of-life 2026-04-30) to 24 LTS in the Pages deploy workflow and the new desktop release workflow

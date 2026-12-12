@@ -16,6 +16,7 @@ export interface ParseResult {
   events: WatchEvent[];
   skipped: number;
   warnings: string[];
+  lengths?: Record<string, number>;
 }
 
 export function stripWatchedPrefix(title: string): string {

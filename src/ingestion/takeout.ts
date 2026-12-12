@@ -1,4 +1,5 @@
 import { BlobReader, TextWriter, ZipReader, type FileEntry } from "@zip.js/zip.js";
+import { parseWatchHistoryCsv } from "./csv";
 import {
   extractVideoId,
   phWallTimeToUtcMs,
@@ -212,7 +213,9 @@ async function blobStartsWithZipMagic(blob: Blob): Promise<boolean> {
   return head[0] === 0x50 && head[1] === 0x4b;
 }
 
-async function readZipEntryText(blob: Blob): Promise<{ text: string; isHtml: boolean }> {
+async function readZipEntryText(
+  blob: Blob,
+): Promise<{ text: string; kind: "json" | "html" | "csv" }> {
   const reader = new ZipReader(new BlobReader(blob));
   try {
     const entries = await reader.getEntries();
@@ -220,14 +223,18 @@ async function readZipEntryText(blob: Blob): Promise<{ text: string; isHtml: boo
     const fileEntries = entries.filter((e): e is FileEntry => "getData" in e);
     const jsonEntry = fileEntries.find((e) => basename(e.filename) === "watch-history.json");
     const htmlEntry = fileEntries.find((e) => basename(e.filename) === "watch-history.html");
-    const entry = jsonEntry ?? htmlEntry;
+    const csvEntry = fileEntries.find((e) => basename(e.filename).endsWith(".csv"));
+    const entry = jsonEntry ?? htmlEntry ?? csvEntry;
     if (!entry) {
-      throw new Error("No watch-history.json or watch-history.html found in this zip.");
+      throw new Error(
+        "No watch-history.json, watch-history.html, or backup CSV (.csv) found in this zip.",
+      );
     }
     if (entry.uncompressedSize > MAX_ENTRY_BYTES) {
       throw new Error("The watch history entry is larger than the supported 512 MB limit.");
     }
-    return { text: await entry.getData(new TextWriter()), isHtml: !jsonEntry };
+    const kind = jsonEntry ? "json" : htmlEntry ? "html" : "csv";
+    return { text: await entry.getData(new TextWriter()), kind };
   } finally {
     await reader.close();
   }
@@ -237,23 +244,28 @@ export async function parseInputFile(input: InputFile): Promise<ParseResult> {
   const lowerName = input.name.toLowerCase();
   const isZip = lowerName.endsWith(".zip") || (await blobStartsWithZipMagic(input.blob));
   if (isZip) {
-    const { text, isHtml } = await readZipEntryText(input.blob);
-    return isHtml ? parseWatchHistoryHtml(text) : parseWatchHistoryJson(text);
+    const { text, kind } = await readZipEntryText(input.blob);
+    if (kind === "csv") return parseWatchHistoryCsv(text);
+    return kind === "html" ? parseWatchHistoryHtml(text) : parseWatchHistoryJson(text);
   }
   const text = await input.blob.text();
   if (lowerName.endsWith(".html") || lowerName.endsWith(".htm")) {
     return parseWatchHistoryHtml(text);
   }
+  if (lowerName.endsWith(".csv")) {
+    return parseWatchHistoryCsv(text);
+  }
   return parseWatchHistoryJson(text);
 }
 
 export async function parseInputFiles(inputs: InputFile[]): Promise<ParseResult> {
-  const all: ParseResult = { events: [], skipped: 0, warnings: [] };
+  const all: ParseResult = { events: [], skipped: 0, warnings: [], lengths: {} };
   for (const input of inputs) {
     const result = await parseInputFile(input);
     all.events.push(...result.events);
     all.skipped += result.skipped;
     all.warnings.push(...result.warnings);
+    if (result.lengths) Object.assign(all.lengths ?? {}, result.lengths);
   }
   all.events.sort((a, b) => a.watchedAtMs - b.watchedAtMs);
   return all;
