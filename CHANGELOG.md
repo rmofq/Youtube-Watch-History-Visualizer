@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Added
+
+- Richer video/channel visuals: synthetic demo videos now get locally generated placeholder thumbnails (their fake `demo-…` IDs have no real YouTube thumbnails — the reason demo data previously showed none), channels get deterministic monogram icons everywhere a video/channel is listed, the Detailed view gains a Top channels list (monogram + representative video thumbnail per channel), and the Summary card gains Most-rewatched/Longest-video thumbnail highlight cards plus top-channel representative thumbnails when “Include video titles and thumbnails” is on (channel names now always shown, including for the most-rewatched video)
+
 ## v1.0.0 — 2026-12-12
 
 ### Added
