@@ -32,6 +32,7 @@ const PREF_KEYS = {
   lengthProvider: "ywhv.lengthProvider",
   lastDirectory: "ywhv.lastDirectory",
   lengthCache: "ywhv.lengthCache",
+  unknownLengths: "ywhv.unknownLengths",
 } as const;
 
 function readPref(key: string): string | null {
@@ -71,6 +72,26 @@ function saveLengthCache(cache: Record<string, number>): void {
   writePref(PREF_KEYS.lengthCache, JSON.stringify(cache));
 }
 
+function loadUnknownLengthCache(): Record<string, number> {
+  const raw = readPref(PREF_KEYS.unknownLengths);
+  if (!raw) return {};
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) return {};
+    const cache: Record<string, number> = {};
+    for (const [key, value] of Object.entries(parsed as Record<string, unknown>)) {
+      if (typeof value === "number" && Number.isFinite(value)) cache[key] = value;
+    }
+    return cache;
+  } catch {
+    return {};
+  }
+}
+
+function saveUnknownLengthCache(cache: Record<string, number>): void {
+  writePref(PREF_KEYS.unknownLengths, JSON.stringify(cache));
+}
+
 function loadLengthProviderPreference(): LengthProviderPreference {
   const raw = readPref(PREF_KEYS.lengthProvider);
   return raw === "ytdlp" || raw === "dataApi" ? raw : "auto";
@@ -79,6 +100,7 @@ function loadLengthProviderPreference(): LengthProviderPreference {
 export const useHistoryStore = defineStore("history", () => {
   const events = ref<WatchEvent[]>([]);
   const lengths = ref<Record<string, number>>({});
+  const unknownLengths = ref<Record<string, number>>(loadUnknownLengthCache());
   const status = ref<"idle" | "loading" | "ready" | "error">("idle");
   const errorMessage = ref<string | null>(null);
   const parseSkipped = ref(0);
@@ -104,6 +126,16 @@ export const useHistoryStore = defineStore("history", () => {
   const hasData = computed(() => events.value.length > 0);
   const overview = computed(() => computeOverview(events.value, lengths.value));
   const distinctVideoIds = computed(() => [...new Set(events.value.map((e) => e.videoId))]);
+  const unknownLengthIds = computed(() =>
+    distinctVideoIds.value.filter(
+      (id) => id in unknownLengths.value && !(id in lengths.value) && !id.startsWith("demo-"),
+    ),
+  );
+  const missingLengthIds = computed(() =>
+    distinctVideoIds.value.filter(
+      (id) => !(id in lengths.value) && !(id in unknownLengths.value) && !id.startsWith("demo-"),
+    ),
+  );
   const tauriRuntime = computed(() => isTauriRuntime());
   const lengthCacheCount = computed(() => {
     void lengths.value;
@@ -158,6 +190,13 @@ export const useHistoryStore = defineStore("history", () => {
       if (saved?.lengths[id] !== undefined) merged[id] = saved.lengths[id];
     }
     saveLengthCache({ ...cache, ...merged });
+    const resolvedUnknown = Object.keys(merged).filter((id) => id in unknownLengths.value);
+    if (resolvedUnknown.length > 0) {
+      const nextUnknown = { ...unknownLengths.value };
+      for (const id of resolvedUnknown) delete nextUnknown[id];
+      unknownLengths.value = nextUnknown;
+      saveUnknownLengthCache(nextUnknown);
+    }
     return merged;
   }
 
@@ -290,11 +329,11 @@ export const useHistoryStore = defineStore("history", () => {
     lengthErrors.value = [];
   }
 
-  async function fetchLengths(): Promise<void> {
+  async function fetchLengths(options: { retryUnknown?: boolean } = {}): Promise<void> {
     if (lengthStatus.value === "fetching") return;
-    const missing = distinctVideoIds.value.filter(
-      (id) => !(id in lengths.value) && !id.startsWith("demo-"),
-    );
+    const missing = options.retryUnknown
+      ? distinctVideoIds.value.filter((id) => !(id in lengths.value) && !id.startsWith("demo-"))
+      : missingLengthIds.value;
     if (missing.length === 0) {
       lengthStatus.value = "done";
       return;
@@ -329,6 +368,14 @@ export const useHistoryStore = defineStore("history", () => {
       lengths.value = { ...lengths.value, ...result.lengths };
       const cache = loadLengthCache();
       saveLengthCache({ ...cache, ...result.lengths });
+      const nextUnknown = { ...unknownLengths.value };
+      for (const id of Object.keys(result.lengths)) delete nextUnknown[id];
+      if (provider === "dataApi") {
+        const checkedAtMs = Date.now();
+        for (const id of result.unknownIds) nextUnknown[id] = checkedAtMs;
+      }
+      unknownLengths.value = nextUnknown;
+      saveUnknownLengthCache(nextUnknown);
       saveCurrentAnalysis();
       lengthErrors.value = [
         ...result.errors,
@@ -338,7 +385,7 @@ export const useHistoryStore = defineStore("history", () => {
             ]
           : []),
       ];
-      lengthStatus.value = "done";
+      lengthStatus.value = result.quotaExceeded ? "error" : "done";
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       if (message === "aborted" || lengthAbort?.signal.aborted) {
@@ -382,6 +429,8 @@ export const useHistoryStore = defineStore("history", () => {
     hasData,
     overview,
     distinctVideoIds,
+    unknownLengthIds,
+    missingLengthIds,
     tauriRuntime,
     lengthCacheCount,
     setUsername,

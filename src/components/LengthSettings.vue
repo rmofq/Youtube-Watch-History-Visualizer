@@ -19,11 +19,12 @@ const {
   overview,
   savedAnalysisInfo,
   importMatchesSaved,
+  missingLengthIds,
+  unknownLengthIds,
 } = storeToRefs(store);
 
-const missingCount = computed(
-  () => store.distinctVideoIds.length - Object.keys(store.lengths).length,
-);
+const missingCount = computed(() => missingLengthIds.value.length);
+const unknownCount = computed(() => unknownLengthIds.value.length);
 const progressPercent = computed(() => {
   const progress = lengthProgress.value;
   if (!progress || progress.total === 0) return 0;
@@ -76,7 +77,10 @@ function onLengthProviderChange(event: Event): void {
       {{ lengthCacheCount }} lengths cached on this device. Lengths are saved by video ID, so any
       other imported file containing the same video reuses the local copy instead of asking the
       provider again. The web version and desktop exe keep separate on-device caches; export a
-      backup CSV to carry known lengths between them.
+      backup CSV to carry known lengths between them. Videos YouTube reports as unavailable
+      (deleted, private, or live) are remembered as “unknown” on this device and skipped on future
+      fetches/imports, so dead IDs don't spend API quota again — use Retry unknown below to re-check
+      them manually.
     </p>
     <p
       v-if="importMatchesSaved"
@@ -104,9 +108,19 @@ function onLengthProviderChange(event: Event): void {
       <button
         type="button"
         :disabled="lengthStatus === 'fetching' || missingCount <= 0"
-        @click="store.fetchLengths"
+        @click="store.fetchLengths()"
       >
         Fetch missing video lengths ({{ formatCount(Math.max(0, missingCount)) }})
+      </button>
+      <button
+        v-if="unknownCount > 0"
+        type="button"
+        class="secondary"
+        title="Re-check the videos previously reported as unavailable (deleted, private, or live). This uses the provider again for those IDs only."
+        :disabled="lengthStatus === 'fetching'"
+        @click="store.fetchLengths({ retryUnknown: true })"
+      >
+        Retry unknown lengths ({{ formatCount(unknownCount) }})
       </button>
       <button
         v-if="lengthStatus === 'fetching'"

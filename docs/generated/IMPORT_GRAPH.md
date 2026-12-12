@@ -1,7 +1,7 @@
 <!-- GENERATED FILE — DO NOT EDIT MANUALLY. Regenerate with: npx tsx scripts/generate-agent-context.ts -->
 # Import Graph
 
-Generated: 2026-12-12T10:50:45.934Z
+Generated: 2026-12-12T13:16:49.895Z
 Source: scripts/generate-agent-context.ts
 
 Actual import relationships between source files, resolved relative to the repository root.
@@ -72,6 +72,9 @@ Actual import relationships between source files, resolved relative to the repos
 
 ### src/state/savedAnalysis.ts
 - → src\ingestion\model.ts
+
+### src/state/store.test.ts
+- → src\state\store.ts
 
 ### src/state/store.ts
 - → src\analysis\aggregates.ts
