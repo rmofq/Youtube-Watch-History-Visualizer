@@ -1,7 +1,7 @@
 <!-- GENERATED FILE — DO NOT EDIT MANUALLY. Regenerate with: npx tsx scripts/generate-agent-context.ts -->
 # File Index
 
-Generated: 2026-12-12T10:50:45.933Z
+Generated: 2026-12-12T13:16:49.894Z
 Source: scripts/generate-agent-context.ts
 
 A navigational index of relevant source files, their directory, domain, and responsibility.
@@ -34,6 +34,7 @@ A navigational index of relevant source files, their directory, domain, and resp
 | src/main.ts | App entry | Application bootstrap |
 | src/state/savedAnalysis.test.ts | State / composition root | Tests / regression |
 | src/state/savedAnalysis.ts | State / composition root | Composition root, reactive state, wiring |
+| src/state/store.test.ts | State / composition root | Tests / regression |
 | src/state/store.ts | State / composition root | Composition root, reactive state, wiring |
 | src/visualization/chartOptions.ts | Visualization | Visualization component/logic |
 | src/visualization/echarts.ts | Visualization | Visualization component/logic |
@@ -41,4 +42,4 @@ A navigational index of relevant source files, their directory, domain, and resp
 | src/visualization/format.ts | Source (other) | Source file |
 | vite.config.ts | Root / config | Source file |
 
-Total files: 32
+Total files: 33

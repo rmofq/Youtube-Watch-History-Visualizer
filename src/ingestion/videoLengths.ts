@@ -8,6 +8,8 @@ export interface LengthFetchResult {
   lengths: Record<string, number>;
   unknownIds: string[];
   errors: string[];
+  pendingIds?: string[];
+  quotaExceeded?: boolean;
 }
 
 export type ProgressCallback = (progress: LengthFetchProgress) => void;
@@ -95,18 +97,23 @@ export async function fetchLengthsViaDataApi(
   const timeoutMs = options.timeoutMs ?? 15000;
   const fetchFn: FetchLike = options.fetchFn ?? ((input, init) => fetch(input, init));
   const lengths: Record<string, number> = {};
+  const attempted = new Set<string>();
   const errors: string[] = [];
+  let quotaExceeded = false;
+  let halted = false;
   let doneCount = 0;
   const batches: string[][] = [];
   for (let i = 0; i < unique.length; i += batchSize) batches.push(unique.slice(i, i + batchSize));
 
   const fetchBatch = async (batch: string[]): Promise<void> => {
-    const url = `https://www.googleapis.com/youtube/v3/videos?part=contentDetails&id=${batch
-      .map(encodeURIComponent)
-      .join(",")}&key=${encodeURIComponent(apiKey)}`;
+    const url =
+      `https://www.googleapis.com/youtube/v3/videos?part=contentDetails` +
+      `&fields=${encodeURIComponent("items(id,contentDetails/duration)")}` +
+      `&id=${batch.map(encodeURIComponent).join(",")}&key=${encodeURIComponent(apiKey)}`;
     let lastError: unknown = null;
     for (let attempt = 0; attempt < 3; attempt += 1) {
       if (options.signal?.aborted) throw new Error("aborted");
+      if (halted) return;
       const controller = linkedSignal(options.signal, timeoutMs);
       try {
         const response = await fetchFn(url, {
@@ -115,10 +122,18 @@ export async function fetchLengthsViaDataApi(
         });
         if (!response.ok) {
           const body = await response.text().catch(() => "");
-          if (body.includes("quotaExceeded") || body.includes("dailyLimitExceeded")) {
-            throw new Error(
-              "YouTube API quota exceeded for today. Try again tomorrow or use yt-dlp in the desktop app.",
-            );
+          const quotaBody =
+            body.includes("quotaExceeded") ||
+            body.includes("dailyLimitExceeded") ||
+            body.includes("userRateLimitExceeded");
+          if (quotaBody || response.status === 403) {
+            halted = true;
+            quotaExceeded = quotaBody;
+            const message = quotaBody
+              ? "YouTube API quota exceeded for today. Fetching stopped; lengths fetched so far were kept. Try again tomorrow or use yt-dlp in the desktop app."
+              : `YouTube API HTTP ${response.status}: ${body.slice(0, 200)}`;
+            if (!errors.includes(message)) errors.push(message);
+            return;
           }
           if (response.status === 429 || response.status >= 500) {
             lastError = new Error(`YouTube API HTTP ${response.status}`);
@@ -138,10 +153,11 @@ export async function fetchLengthsViaDataApi(
           const seconds = duration ? parseIso8601DurationSeconds(duration) : null;
           if (seconds !== null) lengths[item.id] = seconds;
         }
+        for (const id of batch) attempted.add(id);
         return;
       } catch (error) {
         if (options.signal?.aborted) throw error;
-        if (error instanceof Error && error.message.includes("quota")) throw error;
+        if (halted) return;
         lastError = error;
         if (attempt < 2)
           await sleep(600 * 2 ** attempt + Math.floor(Math.random() * 300), options.signal);
@@ -155,11 +171,12 @@ export async function fetchLengthsViaDataApi(
   let nextBatch = 0;
   const workers = Array.from({ length: Math.min(concurrency, batches.length) }, async () => {
     for (;;) {
-      if (options.signal?.aborted) return;
+      if (options.signal?.aborted || halted) return;
       const index = nextBatch;
       nextBatch += 1;
       if (index >= batches.length) return;
       await fetchBatch(batches[index]);
+      if (halted) return;
       doneCount += batches[index].length;
       options.onProgress?.({
         done: doneCount,
@@ -172,8 +189,10 @@ export async function fetchLengthsViaDataApi(
   if (options.signal?.aborted) throw new Error("aborted");
   return {
     lengths,
-    unknownIds: unique.filter((id) => !(id in lengths)),
+    unknownIds: unique.filter((id) => attempted.has(id) && !(id in lengths)),
+    pendingIds: unique.filter((id) => !attempted.has(id) && !(id in lengths)),
     errors,
+    quotaExceeded,
   };
 }
 

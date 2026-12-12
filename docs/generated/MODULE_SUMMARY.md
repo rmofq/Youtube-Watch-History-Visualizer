@@ -1,7 +1,7 @@
 <!-- GENERATED FILE — DO NOT EDIT MANUALLY. Regenerate with: npx tsx scripts/generate-agent-context.ts -->
 # Module Summary
 
-Generated: 2026-12-12T10:50:45.934Z
+Generated: 2026-12-12T13:16:49.895Z
 Source: scripts/generate-agent-context.ts
 
 Summary of module and directory structures with ownership boundaries.
@@ -42,9 +42,10 @@ Summary of module and directory structures with ownership boundaries.
 - src/ingestion/videoLengths.ts — Source file
 - src/visualization/format.ts — Source file
 
-## State / composition root (3 files)
+## State / composition root (4 files)
 - src/state/savedAnalysis.test.ts — Tests / regression
 - src/state/savedAnalysis.ts — Composition root, reactive state, wiring
+- src/state/store.test.ts — Tests / regression
 - src/state/store.ts — Composition root, reactive state, wiring
 
 ## Tests (5 files)
