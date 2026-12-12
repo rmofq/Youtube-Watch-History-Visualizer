@@ -10,7 +10,7 @@ GitHub remote: `rmofq/Youtube-Watch-History-Visualizer` (public, for Pages). Pag
 
 ## Current state
 
-Application implemented at v0.1.0 and merged to `main` via PR #1 (squash commit `6ea1e6e`); GitHub Pages deploy verified green and the site/assets return HTTP 200. No GitHub Release has been published yet — desktop assets attach when one is published via `release-tauri.yml`. See `docs/NEXT_AGENT_HANDOFF.md` for the live state. Stack decisions, layer map, and dependency rules: `docs/ARCHITECTURE.md`. Real file ownership: `docs/MODULE_OWNERSHIP.md`.
+Application implemented at v1.0.0 (first GitHub Release; merged to `main` via PR #1 `6ea1e6e` plus follow-ups); GitHub Pages deploy verified green and the site/assets return HTTP 200. Desktop release assets are built by `release-tauri.yml` when a `vX.Y.Z` Release is published. On-device storage keys (`ywhv.*`) and the Tauri identifier (`com.ywhv.desktop`) are stable across deployments/releases, so saved analysis + length cache survive updates; only explicit user deletion/browser-or-app-data clearing removes them. See `docs/NEXT_AGENT_HANDOFF.md` for the live state. Stack decisions, layer map, and dependency rules: `docs/ARCHITECTURE.md`. Real file ownership: `docs/MODULE_OWNERSHIP.md`.
 
 ## Runtime / commands
 
