@@ -11,8 +11,8 @@ a user's own YouTube watch history from a Google Takeout export (by day, month,
 and year in Philippine Time), including total video-length statistics, delivered
 as GitHub Pages + a Tauri Windows exe from one Vue 3/TypeScript codebase.
 
-Current state: the application is implemented at v1.1.0 (latest GitHub
-Release, built by release-tauri.yml with NSIS/MSI/standalone assets),
+Current state: the application is implemented at v1.5.0 (latest GitHub
+Release, feature-complete milestone, built by release-tauri.yml with NSIS/MSI/standalone assets),
 merged to main (scaffold PR #1 `6ea1e6e` plus follow-up PRs; feature
 branches deleted), and live on GitHub Pages:
 https://rmofq.github.io/Youtube-Watch-History-Visualizer/ (deploy run
@@ -86,7 +86,7 @@ Local-first/no backend; analyzed data + lengths persist only in the on-device sa
 
 ## Remaining work (in order)
 
-Scaffold validation, PR flow, merge, Pages verification, and the v1.1.0
+Scaffold validation, PR flow, merge, Pages verification, and the v1.5.0
 GitHub Release are all done (typecheck/lint/tests/build/build:pages green
 on the scaffold branch; local Tauri release build succeeded; PR #1
 squash-merged; Pages deploy green and site/assets verified 200;
