@@ -17,12 +17,33 @@ Visualize your own YouTube watch history from a Google Takeout export — watche
 ## Run it
 
 - **Web**: <https://rmofq.github.io/Youtube-Watch-History-Visualizer/> (GitHub Pages build of this repo)
-- **Windows exe**: download the NSIS installer, MSI, or standalone zip (exe + yt-dlp sidecar) from [GitHub Releases](../../releases) (v1.0.0 assets). The exe requires the Microsoft Edge WebView2 runtime (preinstalled on Windows 11; the installer can fetch it). Binaries are unsigned, so Windows SmartScreen may warn on first run.
+- **Windows exe**: download the NSIS installer, MSI, or standalone zip (exe + yt-dlp sidecar) from [GitHub Releases](../../releases) (v1.1.0 assets). The exe requires the Microsoft Edge WebView2 runtime (preinstalled on Windows 11; the installer can fetch it). Binaries are unsigned, so Windows SmartScreen may warn on first run.
 
-### Getting your Takeout file
+### Getting your YouTube watch history (Google Takeout)
 
-1. Go to Google Takeout, select **YouTube and YouTube Music** → history (and optionally subtitles), and choose **JSON** export format if offered.
-2. Download the zip and drop it onto the app (or use it with the exe’s desktop file dialog, which reopens at your last-used folder).
+You only need to do this once — the app reads the file Google sends you; it cannot log into your account.
+
+1. Open [Google Takeout](https://takeout.google.com/) and sign in with the Google account whose YouTube history you want.
+2. Click **Deselect all** (so you don't download everything), then scroll down, tick **YouTube and YouTube Music**, and click **Next step**.
+3. If a **Multiple formats** button appears, click it, set the YouTube format to **JSON** (HTML also works in this app, JSON is preferred), and click **OK**.
+4. Choose **Send download link by email**, frequency **One-time export**, file type **.zip**, and a size you like (2 GB is fine). Click **Create export**.
+5. Wait for Google's “Your export is ready” email (a few minutes), open it, and download the zip.
+6. Drop the downloaded zip straight onto this app — no need to unzip it. (If you did unzip it, the file to drop is `watch-history.json` inside the `Takeout/YouTube and YouTube Music/history/` folder; the app also finds it inside the zip by filename.) Search-history files in the same export are ignored automatically.
+7. Keep the zip private: it contains your full watch titles and timestamps. Never commit it to GitHub or share it. (For taking this app on the go, note that a backup CSV exported from the app can be imported on another device/browser instead.)
+
+### Optional: creating your own YouTube Data API key (for video lengths on the web)
+
+You only need this if you use the **web version** and want video-length totals — the desktop exe fetches lengths with its bundled yt-dlp by default, no key required (in the exe, choosing the Data API option is also possible). The key is free, takes a few minutes, and is only ever stored in your own browser/app if you tick “Remember this key on this device”.
+
+1. Open [Google Cloud Console](https://console.cloud.google.com/) and sign in with your Google account.
+2. Click the project name at the top, choose **New Project**, name it something like `Youtube Watch History Visualizer`, and click **Create**. Wait a few seconds, then make sure the new project is the one selected at the top.
+3. In the search bar at the top, type `YouTube Data API v3`, open the result with that exact name, and click **Enable**.
+4. In the left menu go to **APIs & Services → Credentials**, click **+ Create Credentials**, and choose **API key**.
+5. Google shows your key — a long code starting with `AIza…` — copy it right away.
+6. Back in this app (web version), open **Video lengths**, paste the key into **YouTube Data API key**, and click **Fetch missing video lengths**. If it fails immediately, wait a minute or two and try again; new keys can take a little time to start working.
+7. Safety: treat the key like a password — never post it, share it, screenshot it, or put it on GitHub. (Optional hardening: in **Credentials**, click your key and restrict it to the **YouTube Data API v3** under API restrictions, and to this site's address under Website restrictions — only if you are comfortable, as a wrong restriction makes fetching fail until you undo it.)
+
+The free daily allowance (10,000 units/day by default) is far more than personal use needs: the app asks about 50 videos per request, already-known lengths are reused from your local copy, and a backup CSV export carries lengths with it — so in practice you will rarely fetch anything twice.
 
 ## Development
 
