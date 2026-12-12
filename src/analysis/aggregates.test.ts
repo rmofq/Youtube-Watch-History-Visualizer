@@ -1,0 +1,136 @@
+import { describe, expect, it } from "vitest";
+import type { WatchEvent } from "../ingestion/model";
+import { phWallTimeToUtcMs } from "../ingestion/model";
+import {
+  bucketize,
+  computeOverview,
+  computeStreaks,
+  filterEvents,
+  hourlyDistribution,
+} from "./aggregates";
+
+function makeEvent(overrides: Partial<WatchEvent>): WatchEvent {
+  return {
+    title: "Video",
+    rawTitle: "Watched Video",
+    videoId: "vid-a",
+    url: "https://www.youtube.com/watch?v=vid-a",
+    channelName: "Channel A",
+    channelUrl: null,
+    watchedAtMs: phWallTimeToUtcMs(2026, 1, 1, 10, 0, 0),
+    product: "YouTube",
+    ...overrides,
+  };
+}
+
+describe("bucketize", () => {
+  it("buckets by Philippine day, month, and year", () => {
+    const events = [
+      makeEvent({ watchedAtMs: phWallTimeToUtcMs(2026, 1, 1, 23, 30, 0) }),
+      makeEvent({
+        videoId: "vid-b",
+        url: "https://www.youtube.com/watch?v=vid-b",
+        watchedAtMs: phWallTimeToUtcMs(2026, 1, 2, 0, 30, 0),
+      }),
+      makeEvent({
+        videoId: "vid-c",
+        url: "https://www.youtube.com/watch?v=vid-c",
+        watchedAtMs: phWallTimeToUtcMs(2025, 12, 31, 12, 0, 0),
+      }),
+    ];
+    expect(bucketize(events, {}, "day").map((b) => b.key)).toEqual([
+      "2025-12-31",
+      "2026-01-01",
+      "2026-01-02",
+    ]);
+    expect(bucketize(events, {}, "month").map((b) => `${b.key}:${b.watches}`)).toEqual([
+      "2025-12:1",
+      "2026-01:2",
+    ]);
+    expect(bucketize(events, {}, "year").map((b) => `${b.key}:${b.watches}`)).toEqual([
+      "2025:1",
+      "2026:2",
+    ]);
+  });
+
+  it("counts rewatches as events and tracks length coverage", () => {
+    const events = [
+      makeEvent({}),
+      makeEvent({ watchedAtMs: phWallTimeToUtcMs(2026, 1, 1, 11, 0, 0) }),
+      makeEvent({
+        videoId: "vid-b",
+        url: "https://www.youtube.com/watch?v=vid-b",
+        watchedAtMs: phWallTimeToUtcMs(2026, 1, 1, 12, 0, 0),
+      }),
+    ];
+    const [bucket] = bucketize(events, { "vid-a": 600 }, "day");
+    expect(bucket.watches).toBe(3);
+    expect(bucket.distinctVideos).toBe(2);
+    expect(bucket.rewatches).toBe(1);
+    expect(bucket.totalLengthSeconds).toBe(1200);
+    expect(bucket.knownLengthWatches).toBe(2);
+  });
+});
+
+describe("computeOverview", () => {
+  it("summarizes totals, rankings, and unknown-length exclusion", () => {
+    const events = [
+      makeEvent({}),
+      makeEvent({ watchedAtMs: phWallTimeToUtcMs(2026, 1, 2, 9, 0, 0) }),
+      makeEvent({
+        videoId: "vid-b",
+        title: "Other",
+        channelName: "Channel B",
+        url: "https://www.youtube.com/watch?v=vid-b",
+        watchedAtMs: phWallTimeToUtcMs(2026, 1, 2, 10, 0, 0),
+      }),
+      makeEvent({
+        videoId: "vid-c",
+        title: "No channel",
+        channelName: null,
+        url: "https://www.youtube.com/watch?v=vid-c",
+        watchedAtMs: phWallTimeToUtcMs(2026, 1, 4, 10, 0, 0),
+      }),
+    ];
+    const overview = computeOverview(events, { "vid-a": 300, "vid-b": 3600 });
+    expect(overview.totalWatches).toBe(4);
+    expect(overview.distinctVideos).toBe(3);
+    expect(overview.rewatchEvents).toBe(1);
+    expect(overview.totalLengthSeconds).toBe(4200);
+    expect(overview.knownLengthWatches).toBe(3);
+    expect(overview.lengthCoverage).toBeCloseTo(0.75);
+    expect(overview.mostRewatched[0]?.videoId).toBe("vid-a");
+    expect(overview.longestVideos[0]?.videoId).toBe("vid-b");
+    expect(overview.topChannelsByLength[0]?.name).toBe("Channel B");
+    expect(overview.distinctChannels).toBe(3);
+  });
+});
+
+describe("streaks, distribution, and filters", () => {
+  it("computes consecutive-day streaks in Philippine time", () => {
+    const days = [1, 2, 3, 5, 6];
+    const events = days.map((day) =>
+      makeEvent({ watchedAtMs: phWallTimeToUtcMs(2026, 3, day, 8, 0, 0) }),
+    );
+    expect(computeStreaks(events)).toEqual({ longest: 3, latest: 2 });
+    expect(hourlyDistribution(events)[8]).toBe(5);
+  });
+
+  it("filters by date range and channel substring", () => {
+    const events = [
+      makeEvent({
+        channelName: "Cooking Daily",
+        watchedAtMs: phWallTimeToUtcMs(2026, 5, 1, 8, 0, 0),
+      }),
+      makeEvent({
+        videoId: "vid-b",
+        channelName: "Tech Talk",
+        url: "https://www.youtube.com/watch?v=vid-b",
+        watchedAtMs: phWallTimeToUtcMs(2026, 5, 2, 8, 0, 0),
+      }),
+    ];
+    expect(filterEvents(events, { channelQuery: "cook" })).toHaveLength(1);
+    expect(filterEvents(events, { fromDateKey: "2026-05-02" })).toHaveLength(1);
+    expect(filterEvents(events, { year: 2026, monthKey: "2026-05" })).toHaveLength(2);
+  });
+});

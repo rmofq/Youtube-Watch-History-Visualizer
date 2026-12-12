@@ -1,100 +1,85 @@
-# NEXT_AGENT_HANDOFF.md — Handoff Prompt for the Next Agent
+# Next Agent Handoff — Youtube Watch History Visualizer
 
-Copy the entire block below (between the markers) into a new session when a new model/agent takes over Youtube Watch History Visualizer. It reflects the actual state at adoption — not an imagined future state.
+> Written at scaffold completion (2026-12-12). Paste the prompt block to the next agent at the start of the next session. If this file is stale relative to `docs/AI_CONTEXT.md` / git, this file loses — update both in the same PR.
 
----
+## Prompt for the next agent
 
-## NEXT-AGENT HANDOFF PROMPT (copy from here)
+```text
+You are continuing work on Youtube Watch History Visualizer in
+C:\Projects\Youtube Watch History Visualizer, a local-first tool that visualizes
+a user's own YouTube watch history from a Google Takeout export (by day, month,
+and year in Philippine Time), including total video-length statistics, delivered
+as GitHub Pages + a Tauri Windows exe from one Vue 3/TypeScript codebase.
 
-```
-You are continuing work on Youtube Watch History Visualizer (stack TBD — see below).
+Current state: the application is implemented at v0.1.0 and live on branch
+feat/youtube-watch-history-visualizer. Check `git status` / `git log --oneline -10`
+first — if the scaffold PR has merged, you are on main and the app is complete:
+Vue 3 + Vite + Pinia + Apache ECharts frontend, zip/JSON+HTML Takeout ingestion
+(rewatches preserved, search history ignored), PH-time analysis, Summary PNG
+window plus Detailed All/Year/Month/Day dashboard, yt-dlp sidecar lengths in the
+exe and optional BYO-key YouTube Data API lengths on the web, Tauri 2 shell
+(Lexinc pattern), Pages deploy workflow and release-tauri workflow. If the PR
+has not merged yet, finish that flow first (see docs/NEXT_AGENT_HANDOFF.md
+"Remaining work") — do not start new work on main.
 
-Start by checking git status and the current branch. Preserve unrelated working-tree changes.
-Follow AGENTS.md and CONTRIBUTING.md; treat design notes as flexible when my request changes the design.
-Use the pinned runtime for validation (Node 20 in CI per .github/workflows/deploy.yml;
-the adoption host reported Node v24.5.0 / npm 11.5.1 — align local runtime or update the
-pin deliberately in the scaffold PR before trusting local validation).
+Before doing anything else, run this initialization sequence:
+1. `git status` and `git branch --show-current` — report both. Preserve any
+   existing staged/unstaged/untracked work; stage only files for the current task.
+2. Read `AGENTS.md` and `CONTRIBUTING.md` in full. They are the project workflow
+   and coding policy: branch → PR → validation → auto-merge via `gh pr merge`,
+   mandatory README/CHANGELOG assessment per PR, never commit directly to main
+   (the initial governance commit e44c303 was the sole bootstrap exception).
+3. Read `docs/AI_CONTEXT.md` (runtime, commands, where things live, hard rules).
+4. Read `docs/AGENT_HANDOFF.md` and this file (`docs/NEXT_AGENT_HANDOFF.md`).
+5. Read `docs/CODEBASE_MAP.md` plus `docs/generated/FILE_INDEX.md` and
+   `docs/generated/ENTRY_POINTS.md` for the real source layout; regenerate with
+   `npm run generate:index` if they look stale. Treat generated files as
+   navigation aids — verify against source before behavioral changes.
+6. Read `docs/ARCHITECTURE.md` and `docs/MODULE_OWNERSHIP.md` (real layer map,
+   file ownership, shared-file list).
+7. Read only the `docs/agent-context/` brief for the domain the user's task
+   touches (ingestion / analysis / visualization / state), not all four by default.
+8. Read the relevant source files and tests for that domain before editing.
+   Tests are synthetic-fixtures-only (Vitest); never commit a real Takeout file,
+   a real API key, or a screenshot containing real titles/names (git-ignored
+   guards exist — keep them).
+9. Use the pinned runtime (Node 24 LTS in CI; local Node v24.5.0 is fine).
+   For desktop work you also need Rust MSVC + VS2022 BuildTools C++ (installed
+   on this machine during scaffold: rustup minimal in %USERPROFILE%\.cargo\bin,
+   VC.Tools.x86.x64 + Windows11SDK.26100 components) and the yt-dlp sidecar via
+   `npm run fetch:yt-dlp`. Web-only work needs neither.
+10. Report back: current branch, owning domain for the task, what is already
+    done vs. remaining, and your readiness. Then wait for the user's task.
 
-## Current state (at adoption)
-
-- Greenfield: only the workflow/governance layer exists (AGENTS.md, CONTRIBUTING.md,
-  README.md, CHANGELOG.md, docs/, AI_WORKFLOW_HANDOFF.md, scripts/generate-agent-context.ts,
-  an inactive .github/workflows/deploy.yml reference pattern, .gitignore).
-- No application source, package.json, or lockfile yet. Stack, entry points, and the
-  composition root are decisions for the first implementation (scaffold) task — do not
-  assume Vue/Vite/etc. until that task decides and documents them.
-- Git: branch main, no commits yet, no remote. Confirm git status/branch yourself;
-  the first-commit/remote setup is outstanding (see AI_WORKFLOW_HANDOFF.md §8).
-
-## Fixed initialization sequence (do not improvise)
-
-1. Run `git status` and `git branch --show-current`. Preserve existing staged/unstaged/
-   untracked work. Stage only files intended for the current task.
-2. Read AGENTS.md.
-3. Read CONTRIBUTING.md.
-4. Read docs/AI_CONTEXT.md (compact briefing).
-5. Read docs/AGENT_HANDOFF.md and this file (docs/NEXT_AGENT_HANDOFF.md) if present.
-6. Consult docs/CODEBASE_MAP.md and docs/generated/* indexes to locate files.
-   Do NOT read every Markdown file or source file indiscriminately.
-7. Identify the owning domain from docs/MODULE_OWNERSHIP.md.
-8. Read docs/agent-context/<domain>.md for the relevant domain only
-   (ingestion, analysis, visualization, state).
-9. Inspect the relevant source files, tests, dependencies, and callers.
-10. Report back: branch, owning domain, completed/remaining work, and readiness
-    to proceed. Wait for the user's task before implementing.
-
-## Hard rules
-
-- Never commit or push directly to main. Branch → PR → validation → squash-merge via PR.
-  Use `gh` for PRs/releases.
-- Commands are `-push`, `-release`, `-refactor` (AI_WORKFLOW_HANDOFF.md §3). Every PR
-  requires a README.md + CHANGELOG.md assessment and a meaningful CHANGELOG.md entry
-  under ## Unreleased.
-- Keep the composition root thin; feature logic belongs in its owning module.
-  No circular imports. Domain modules must not import the composition root/store.
-- TypeScript strict, no `any`. No comments unless explicitly requested.
-- Privacy: never commit real YouTube watch-history exports, screenshots containing
-  them, or tokens/secrets. Tests use small synthetic fixtures only.
-- Host shell is Windows PowerShell 5.1: no `&&` chaining; plain `curl` may alias to
-  Invoke-WebRequest — use `curl.exe` where real curl semantics are needed.
-
-## Validation (once scaffolded)
-
-npm run typecheck | npm run lint (0 errors) | npm test | npm run build — all must pass
-before any PR/merge. These do not run until package.json exists.
-
-## What was actually done at adoption
-
-Adopted the Lexinc workflow/governance layer (adapted, not copied verbatim where
-Lexinc-specific): AGENTS.md, CONTRIBUTING.md (shared merge-policy block copied;
-no Sync-Contributing.ps1 exists at C:\Projects at adoption time), README.md,
-CHANGELOG.md, docs/AI_CONTEXT.md, docs/AGENT_HANDOFF.md (template),
-docs/NEXT_AGENT_HANDOFF.md (this file), docs/AGENT_BOOTSTRAP.md,
-docs/ARCHITECTURE.md, docs/MODULE_OWNERSHIP.md, docs/CODEBASE_MAP.md,
-docs/MULTI_AGENT_READINESS.md, docs/agent-context/{ingestion,analysis,
-visualization,state}.md, docs/generated/* (zero-source initial indexes),
-scripts/generate-agent-context.ts (domain hints adapted; regenerate after scaffold),
-.github/workflows/deploy.yml (reference pattern, inactive), .gitignore,
-and AI_WORKFLOW_HANDOFF.md with §§2/4/5/6 completed for this project.
-Lexinc was read/copy-sourced only; nothing under C:\Projects\Lexinc was modified.
-
-## Remaining work
-
-1. User's first task (expected: scaffold decision — stack, history input format,
-   feature scope; then package.json/lockfile, entry point, composition root).
-2. First commit + remote setup so the branch→PR flow can operate (none exist yet).
-3. Align local Node runtime with the Node 20 CI pin (or update the pin at scaffold).
-4. Regenerate docs/generated/* after source exists (npx tsx scripts/generate-agent-context.ts).
-5. Activate deploy.yml only when scaffold + remote + Pages exist; set VITE_BASE to the
-   exact-case repo subpath from the real remote name — do not guess it.
+Hard rules (do not relitigate): TS strict, no `any`, no comments unless asked;
+thin composition root (src/state/store.ts + src/App.vue are wiring only — put
+statistics in src/analysis/, parsing in src/ingestion/, chart shapes in
+src/visualization/); no circular imports (analysis never imports the store/UI);
+preserve public APIs/test expectations; run typecheck + lint (0 errors) + tests
++ production build before any PR/merge. Command semantics: -push = feature PR
+flow, -release = same flow plus version bump kept in sync across package.json,
+src-tauri/tauri.conf.json, src-tauri/Cargo.toml and a matching GitHub Release
+that triggers release-tauri.yml, -refactor = same flow for internal changes.
 ```
 
----
+## What was built (scaffold PR)
 
-## End of handoff prompt
+- **Frontend**: Vue 3 + TS strict + Vite + Pinia; ECharts 6 (`vue-echarts`) dashboards; `@zip.js/zip.js` entry-only zip extraction; `html-to-image` PNG export.
+- **Ingestion** (`src/ingestion/`): `watch-history.json` (primary) and `watch-history.html` (best-effort PH-local parser) inside zips or raw; basename matching tolerates localized folders; 512 MB entry guard; malformed rows skipped+counted; missing channel → “Unknown channel”, never dropped; **rewatches preserved** (every record is an event); search history ignored. Synthetic demo data for preview.
+- **Analysis** (`src/analysis/aggregates.ts`): pure PH-time (Asia/Manila) bucketing day/month/year; distinct-vs-rewatch counts; length sums with coverage (unknown excluded, never estimated); streaks; channel/video rankings; hour×weekday; duration histogram; filters.
+- **UI**: import dropzone (+ native Tauri dialog with last-directory memory), display-name field (“{name}’s Watch History”), **Summary** window (screenshot/PNG, titles opt-in) and **Detailed** window (All/Year/Month/Day scopes, calendar heatmap, dual-axis timelines, treemap/donut/bars, tables, day list, CSV export, date/channel filters).
+- **Video lengths**: provider interface `videoId → seconds`. Exe: bundled yt-dlp sidecar via Rust command (50-URL batches, `--socket-timeout 10`, retries, per-batch wall-clock timeout + process kill + recursive bisection, 429/bot-check backoff with cancellable sleeps, optional user `--proxy`, progress IPC channel, cancel command). Web: YouTube Data API v3, 50 IDs/call, concurrency 3, BYO key only (never committed/embedded), session-or-remembered preference. On-device length cache merges by video ID. UI labels “video length”, never watch time (speed 1.55×–4× unknowable).
+- **Desktop**: Tauri 2 shell copied from Lexinc (minimal `lib.rs` pattern, version-triple release check, NSIS/MSI + standalone zip), own icons (`npx tauri icon public/icon.png`), dialog capability, pinned yt-dlp 2026.07.04 fetched checksum-verified in CI and via `scripts/fetch-yt-dlp.ps1` locally (sidecar is git-ignored).
+- **CI**: `deploy.yml` on push to main (Node 24, `build:pages`, confirmed `VITE_BASE=/Youtube-Watch-History-Visualizer/`); `release-tauri.yml` on published Releases.
+- **Repo**: remote `rmofq/Youtube-Watch-History-Visualizer` (public) created; initial governance commit `e44c303` pushed as bootstrap; sample Takeout zip remains untracked/ignored. Cargo check passes with the MSVC environment (installed during scaffold).
 
----
+## Standing decisions (locked — do not relitigate without the user)
 
-### How this differs from the Lexinc handoff
+Local-first/no backend; memory-only history records (only opt-in preferences + length cache persist on-device); PH timezone fixed `Asia/Manila`; counts labeled watches/length, never hours-watched; no bundled/shared API key, no app-provided proxies; username is a manual display label (Takeout contains no account name/email); unsigned exe acceptable for the personal/few-user audience.
 
-Lexinc's `NEXT_AGENT_HANDOFF.md` describes a mature app with tests and releases. This project's version describes a greenfield repo: progressive context loading and the same hard rules, but the honest current state is "governance adopted, application not yet scaffolded." Update this file in the scaffold PR so it stops describing a hypothetical.
+## Remaining work (in order)
+
+1. Finish validation on the scaffold branch: `npm run format`, lint (0 errors), `npm test`, `npm run build`, `npm run build:pages`, and a local `npx tauri build` smoke test (MSVC env via `vcvars64.bat`, cargo on PATH).
+2. Push `feat/youtube-watch-history-visualizer`, open the PR with the standard policy body, run CI, auto-merge (`gh pr merge <n> --squash --auto --delete-branch`), update this handoff to the post-merge `main` state.
+3. After merge, verify the Pages deploy is green and `curl -I https://rmofq.github.io/Youtube-Watch-History-Visualizer/` plus its assets return 200 (exact-case base path; 404 ⇒ blank page — see `AI_WORKFLOW_HANDOFF.md` §6).
+4. Optional follow-ups only when asked: clean-machine yt-dlp coverage check (Deno JS-runtime need), live data-API key smoke test, real HTML-format sample parser hardening, code-signing, license file.

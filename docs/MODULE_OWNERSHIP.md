@@ -1,56 +1,53 @@
-# MODULE_OWNERSHIP.md
+# Module Ownership
 
-Logical ownership boundaries. Assign owners dynamically; do not hardcode permanent agent identities. Shared files require a single owner at a time and coordination before changes.
+Real files as scaffolded. See `docs/ARCHITECTURE.md` for the layer rationale and `docs/generated/IMPORT_GRAPH.md` for actual import edges/cycles.
 
-## Status
+## Domain modules
 
-**Proposed ownership.** No application modules exist yet. The domains below are the intended boundaries (see `docs/ARCHITECTURE.md`); the scaffold task must replace "path TBD" entries with real files in the same PR that creates them.
+### Ingestion — `src/ingestion/`
 
-## Ownership roles
+- `model.ts` — normalized `WatchEvent` contract, `videoId` extraction, Philippine-Time (`Asia/Manila`) part/range helpers. Shared contract; changes here ripple to analysis and store — single-owner, coordinate before editing.
+- `takeout.ts` — Takeout parsing: zip entry location by basename (`watch-history.json` preferred, `.html` fallback, localized folders tolerated), JSON parsing, best-effort HTML parsing (PH-local timestamps, skipped-row reporting), raw-file and multi-file merging. Search history is deliberately ignored. Rewatches are never deduplicated.
+- `videoLengths.ts` — length-provider boundary: `fetchLengthsViaDataApi` (50 IDs/call, concurrency, timeout/retry, quota surfacing, injectable fetch for tests), `fetchLengthsViaYtDlp` (Tauri IPC channel), `cancelYtDlpLengths`, native dialog picking, ISO-8601 duration parsing. Providers return `videoId → seconds` plus unknown IDs; analysis never knows which provider ran.
+- `demo.ts` — deterministic synthetic demo events/lengths for preview without a real export.
 
-- Integration owner: composition root, shared contracts, cross-domain wiring, documentation.
-- Frontend owner: visualization components, layout, styling, and presentation behavior.
-- Domain-logic owner: assigned ingestion or analysis module.
-- QA owner: tests, regression coverage, and validation.
-- Refactoring owner: module boundaries and facade thinning only when explicitly assigned.
+### Analysis — `src/analysis/`
 
-## Proposed domains
+- `aggregates.ts` — pure statistics: `bucketize`, `computeOverview`, streaks, channel/video rankings, duration histogram, hour/weekday matrices, filters, day lookup. Owns the distinct-vs-rewatch and known-length-coverage semantics. No Vue, DOM, Tauri, or store imports.
 
-| Domain | Responsibility | Key dependencies | Consumers | Ownership | Shared risk |
-|---|---|---|---|---|---|
-| Ingestion | Import/parse the user's history export (format TBD) into a normalized model; validation of malformed input | Shared parsing utilities (TBD) | State/root, analysis | Domain-logic owner | Medium (input-format contract) |
-| Analysis | Aggregation/statistics over the normalized model; pure functions | Ingestion output model | Visualization, state/root, tests | Domain-logic owner | Medium |
-| Visualization / frontend | Charts, timelines, components; layout/styling/input handling | State/root, analysis outputs | Root app component | Frontend owner | Medium |
-| State / composition root | Reactive state, initialization, wiring of domain modules; persistence boundary if any | All domain modules | Components, tests | Integration owner only | High |
+### Visualization — `src/visualization/` + `src/components/`
 
-## Governance and tooling (existing files)
+- `echarts.ts` — on-demand ECharts component registration (single place; add charts/components here).
+- `chartOptions.ts` — pure ECharts option builders (dual-series timelines, calendar/hour-weekday heatmaps, bars, treemap, donut, histogram).
+- `format.ts` — display formatting: durations, counts, PH dates, `summaryTitle` (`"{name}'s Watch History"` with fallback).
+- `ImportPanel.vue` — dropzone/file-picker import surface (+ native dialog button in the exe, demo-data button).
+- `LengthSettings.vue` — length-fetch controls, API-key/proxy preferences, progress/coverage display.
+- `SummaryView.vue` — shareable summary card + PNG export (`html-to-image`); titles opt-in only.
+- `DetailedView.vue` — All/Year/Month/Day scopes, filters, KPI strip, charts, tables, day list, CSV export.
 
-| Module | Responsibility | Ownership | Shared risk |
-|---|---|---|---|
-| `AGENTS.md`, `CONTRIBUTING.md`, `AI_WORKFLOW_HANDOFF.md` | Workflow/governance policy | Integration owner | High (policy source) |
-| `README.md`, `CHANGELOG.md` | User-facing docs; assessed on every PR | Integration owner on workflow PRs; feature owner otherwise | Medium |
-| `docs/*` | Briefing, architecture, ownership, maps, handoffs | Integration owner | Medium |
-| `scripts/generate-agent-context.ts` | Regenerates `docs/generated/*` indexes | Integration owner | Low |
-| `.github/workflows/deploy.yml` | Pages deploy reference pattern (inactive until scaffold) | Integration owner | Medium |
+### State / composition root — `src/state/store.ts`, `src/App.vue`, `src/main.ts`
 
-## Shared files (once they exist)
+- `store.ts` — Pinia composition root: holds events, length map + on-device cache, parse status/warnings, display-name/API-key/proxy/last-directory preferences (localStorage only when the user opts in, except last-directory/proxy which are device prefs), import actions, and length-fetch orchestration (provider selection: yt-dlp in Tauri, else BYO-key Data API). Wiring only — statistics stay in analysis.
+- `App.vue` — thin shell: header (brand, display-name field), import-vs-data layout, Summary/Detailed view switch, global drag-and-drop import, footer privacy note.
+- `main.ts` — bootstrap (Pinia + root component + global styles).
 
-Name the concrete files here at scaffold time. Until then, these categories require single-owner coordination before modification:
+### Desktop shell — `src-tauri/`
 
-- The composition root / store module
-- The root app component
-- Shared configuration and tuning constants
-- `package.json` and other tooling configuration
-- The ingestion input/output model (shared contract between ingestion, analysis, and tests)
+- `src/lib.rs` — Tauri commands: `read_takeout_file` (returns base64 + directory/file name for last-directory memory), `fetch_lengths_ytdlp` (sequential 50-URL yt-dlp batches, per-batch timeouts with kill, recursive bisection on timeout/empty results, rate-limit backoff with cancellable sleeps, optional `--proxy` passthrough, progress via IPC channel), `cancel_ytdlp_lengths`.
+- `tauri.conf.json`, `Cargo.toml`, `capabilities/default.json`, `icons/` — shell config copied/adapted from Lexinc; version must stay in sync with `package.json`.
+- `binaries/` — yt-dlp sidecar placeholder only; the binary itself is git-ignored and fetched pinned + checksum-verified (`scripts/fetch-yt-dlp.ps1` locally, release workflow in CI).
 
-## Parallel work units (target)
+## Shared / high-traffic files (single-owner, coordinate first)
 
-- Ingestion: parsing + parser tests (coordinate the normalized-model contract before analysis work consumes it).
-- Analysis: aggregation functions + tests, independently assignable once the ingestion output model is stable.
-- Visualization: components, independently assignable once analysis/store APIs are stable.
-- State/root wiring: integration owner only.
+- `package.json` + lockfile, `vite.config.ts`, `tsconfig.json`, `eslint.config.js` — tooling; changes affect every command.
+- `src/state/store.ts` — composition root; every component consumes it.
+- `src/App.vue` — root shell/view switching.
+- `src/ingestion/model.ts` — cross-domain contract (`WatchEvent`, PH-time helpers).
+- `src-tauri/tauri.conf.json` + `src-tauri/Cargo.toml` + `package.json` version triple — release workflow enforces equality with the tag.
+- `.github/workflows/deploy.yml` (Pages, Node 24, `VITE_BASE` exact-case `/Youtube-Watch-History-Visualizer/` confirmed against the remote) and `.github/workflows/release-tauri.yml` (desktop releases).
 
-## Notes
+## Non-owners / out of scope
 
-- Multiple agents should not independently modify the same shared file without coordination.
-- Privacy is an ownership constraint: whoever owns ingestion/tests owns the rule that only small synthetic fixtures are committed — never real watch-history exports.
+- No backend, accounts, or sync: watch-history records live in memory only; only opt-in preferences and the length cache persist on-device.
+- No public/shared API key is ever shipped or committed; the web length provider requires the user's own key.
+- No proxy provision/rotation by the app: yt-dlp accepts a user-supplied proxy only.

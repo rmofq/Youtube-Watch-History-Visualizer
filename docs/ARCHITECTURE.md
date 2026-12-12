@@ -1,77 +1,34 @@
-# ARCHITECTURE.md
+# Architecture
 
-## Status
+## Current implementation
 
-**Proposed architecture.** This project is greenfield at adoption: no application source exists yet (see `docs/AI_CONTEXT.md` → "Status at adoption"). The boundaries below are the target shape, adapted from the Lexinc reference architecture (`C:\Projects\Lexinc\docs\ARCHITECTURE.md`). The scaffold task must confirm or revise them and update this file — with real paths — in the same PR.
+Single-page Vue 3 + TypeScript (strict) + Vite app with a Pinia composition root. The same frontend `dist/` is served by GitHub Pages and wrapped by a Tauri 2 desktop shell for the Windows exe (pattern copied from the Lexinc reference project: minimal `src-tauri`, version-triple release check, NSIS/MSI + standalone assets). There is no backend: Takeout files are parsed entirely on-device.
 
-## System (target)
+### Layer map
 
-A single-page application to visualize a user's own YouTube watch history. A composition root/store wires domain modules; UI components render analysis results. Domain logic never lives in the root component or the composition root.
+| Layer                    | Files                                                                                                                      | Responsibility                                                                                                                                                                                                                                                                                                                                                               |
+| ------------------------ | -------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Composition root / state | `src/main.ts`, `src/App.vue`, `src/state/store.ts`                                                                         | App bootstrap, shell layout/view switching, and the Pinia store that wires ingestion results, preferences, length cache, and length-fetch progress into reactive state. Store logic stays wiring-only; statistics live in analysis.                                                                                                                                          |
+| Ingestion                | `src/ingestion/model.ts`, `src/ingestion/takeout.ts`, `src/ingestion/videoLengths.ts`, `src/ingestion/demo.ts`             | Normalized `WatchEvent` model and Philippine-Time helpers; zip (entry-only extraction via `@zip.js/zip.js`), JSON, and HTML Takeout parsing; video-length providers (YouTube Data API batching in the web build, yt-dlp via Tauri commands in the exe); synthetic demo data.                                                                                                 |
+| Analysis                 | `src/analysis/aggregates.ts`                                                                                               | Pure, framework-free statistics over normalized events: PH-time bucketing (day/month/year), distinct-vs-rewatch counts, length sums/coverage, streaks, channel/video rankings, hour/weekday distributions, filters. Consumes events plus a `videoId → seconds` length map; never imports UI or the store.                                                                    |
+| Visualization            | `src/visualization/echarts.ts`, `src/visualization/chartOptions.ts`, `src/visualization/format.ts`, `src/components/*.vue` | On-demand ECharts registration and pure option builders; display formatting (lengths, dates, summary title); Vue components for import, length settings, the Summary (PNG-exportable) window, and the Detailed All/Year/Month/Day dashboard. Components call the store directly (composition-root pattern); presentation holds no business logic beyond display derivations. |
+| Desktop shell            | `src-tauri/`                                                                                                               | Tauri 2 shell: native file-dialog read (`read_takeout_file`, remembers last directory), yt-dlp length command (`fetch_lengths_ytdlp` with batch timeouts/bisection/backoff/cancel/proxy passthrough, progress over an IPC channel), bundled yt-dlp sidecar fetched pinned + checksum-verified in CI (`scripts/fetch-yt-dlp.ps1` locally).                                    |
 
-## Intended repository layout (target)
+### Data flow
 
-```text
-Youtube Watch History Visualizer/
-├─ src/
-│  ├─ (entry point — TBD at scaffold, e.g. main.ts)
-│  ├─ (root app component — TBD at scaffold)
-│  ├─ components/          # visualization/frontend components
-│  ├─ ingestion/           # history import/parsing (proposed domain folder)
-│  ├─ analysis/            # aggregation/statistics (proposed domain folder)
-│  └─ state/               # composition root/store + persistence (proposed)
-├─ docs/
-├─ scripts/
-└─ public/                 # static assets, if the scaffold needs them
-```
+`File`/`Blob` → ingestion parse → `WatchEvent[]` (every record kept, rewatches included; malformed rows skipped and counted) → Pinia store (with on-device length cache merged by `videoId`) → analysis aggregates → chart options/components. Length enrichment runs after import and merges into the same length map, so every chart recomputes with coverage-aware totals; unknown lengths are excluded from sums and always reported as coverage, never estimated. “Video length” means the full length of each video started — playback speed is unknowable from Takeout and is not modeled.
 
-Exact folder names are a scaffold decision. What is fixed: ingestion, analysis, visualization, and state responsibilities stay separate, and UI stays separate from business logic.
+### Dependency rules (enforced by review + generated import graph)
 
-## Proposed domain responsibilities
+- No circular imports. Analysis imports only the ingestion model/types. Ingestion never imports analysis, components, or the store. Visualization components import the store; the store imports ingestion/analysis only.
+- The composition root (`App.vue` + `store.ts`) stays thin wiring; new statistics belong in `aggregates.ts`, new parsing in `ingestion/`, new chart shapes in `chartOptions.ts`.
+- Shared contracts: `WatchEvent` (ingestion→analysis), the length map (store→analysis), and ECharts option builders (visualization-internal, pure and unit-testable where practical).
 
-- **Ingestion:** importing and parsing the user's history export (exact format TBD) into a normalized in-memory model. Pure parsing/validation; no presentation, no storage of real user data in the repo.
-- **Analysis:** aggregation and statistics over the normalized model (e.g. counts over time, per channel — exact features TBD). Pure functions with identifiable inputs/outputs; independently unit-testable with synthetic fixtures.
-- **Visualization / frontend:** charts, timelines, and components that render analysis results; layout, styling, and input handling only.
-- **State:** the composition root/store (path TBD) — reactive state, initialization, and wiring of domain modules. Persistence, if the scaffold introduces any, lives behind this boundary and must be designed with the privacy rule in `AGENTS.md` in mind (real history data is personal data; never committed).
+### Decisions taken at scaffold
 
-## UI and domain boundaries
-
-- Components call the composition root/store directly and own presentation, layout, input handling, and local UI state.
-- Domain modules own parsing, aggregation, and state transitions; they do not import UI components.
-- Domain modules other than the composition root do not import the store/root. They receive state through context interfaces or props passed by the root.
-
-## Dependency direction (target)
-
-```text
-Components ──► Composition root / store ──► Domain modules (ingestion, analysis, visualization logic)
-                                              │
-                                              └──► Shared services / config
-```
-
-Rules:
-
-- Components depend on the store/root and shared services.
-- The composition root depends on domain modules and shared services.
-- Domain modules may depend on shared services and, where the contract requires it, on another domain module's public interface — never on the composition root.
-- Shared services do not depend on domain modules or the root.
-- Tests depend on public module APIs.
-
-## Composition root responsibilities
-
-The composition root (path TBD at scaffold) should:
-
-- Own reactive state and computed values.
-- Initialize the app and wire domain modules through context interfaces.
-- Preserve its public API; update all callers and tests when it changes.
-- Stay thin: new parsing, analysis, visualization, or persistence logic belongs in its owning module.
-
-## Shared contracts (to be named at scaffold)
-
-Once the scaffold names real contracts, this section must list them (store/root public API, ingestion input/output model, analysis function signatures, persistence shape if any). Changing any of them requires coordination per `AGENTS.md` shared-file rules.
-
-## Rules for introducing new modules
-
-See `AGENTS.md`. A new module is justified only when it creates a genuine responsibility boundary, has identifiable inputs and outputs, and reduces unrelated responsibilities or future contention.
-
-## Reference patterns vs. decisions
-
-From Lexinc, adopted as *patterns* (not decisions): the Vite `base` from `VITE_BASE` env for case-sensitive static-hosting subpaths, committed/generated index files regenerated by script (`scripts/generate-agent-context.ts`), and the GitHub Pages deploy workflow shape. Lexinc-specific machinery (e.g. its audio-playlist Vite plugin, Tauri release workflow, game engine modules) is **not** carried over; anything similar must be justified by this project's own needs at scaffold time.
+- Vue 3 (not React/Svelte/Vanilla): matches the adopted Lexinc patterns already referenced by `deploy.yml` and keeps one component model for the many dashboard views.
+- Apache ECharts via `vue-echarts` (on-demand): calendar heatmap, treemap, dual-axis zoomable timelines, and canvas rendering fit this data better than hand-rolled charts.
+- `@zip.js/zip.js` `BlobReader` over JSZip: lists entries and extracts only `watch-history.*` without loading a full multi-GB Takeout archive into memory (entry size is guard-checked before extraction).
+- Tauri 2 over Electron for the exe: same frontend, native WebView2 shell, small installers; requires WebView2 on Windows and produces unsigned binaries (documented SmartScreen caveat in README).
+- Lengths: yt-dlp sidecar (exe, no setup) + BYO-key YouTube Data API v3 (web). Hand-rolled Innertube and oEmbed were rejected (fragile client versions, browser `User-Agent`/CORS-preflight blocks, oEmbed carries no duration); yt-dlp is exe-only, hence the provider split behind one `videoId → seconds` interface. See `docs/MODULE_OWNERSHIP.md` for the provider contract.
+- Node pin moved from 20 (EOL 2026-04-30) to 24 LTS in CI workflows.
