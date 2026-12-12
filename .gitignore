@@ -10,3 +10,9 @@ takeout-*.zip
 *.local.json
 *.local.html
 *.local.csv
+
+# Tauri build artifacts and downloaded sidecar binaries
+src-tauri/target/
+src-tauri/gen/
+src-tauri/binaries/*
+!src-tauri/binaries/.gitkeep

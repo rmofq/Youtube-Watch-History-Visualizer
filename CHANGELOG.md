@@ -2,8 +2,18 @@
 
 ## Unreleased
 
-### Changed
-- Renamed the project and folder from "Youtube History Visualizer" to "Youtube Watch History Visualizer"; updated all internal references including the provisional Pages `VITE_BASE` in `.github/workflows/deploy.yml`
-
 ### Added
-- Adopted the portable agent workflow pack from Lexinc (`C:\Projects\Lexinc`, read-only reference): `AGENTS.md`, `CONTRIBUTING.md` (with the shared PR merge-policy block), `README.md`, this changelog, `docs/` governance set (`AI_CONTEXT.md`, `AGENT_HANDOFF.md`, `NEXT_AGENT_HANDOFF.md`, `AGENT_BOOTSTRAP.md`, `ARCHITECTURE.md`, `MODULE_OWNERSHIP.md`, `CODEBASE_MAP.md`, `MULTI_AGENT_READINESS.md`, `agent-context/`, `generated/`), `AI_WORKFLOW_HANDOFF.md` completed for this project (§§2, 4, 5, 6), the context-index generator `scripts/generate-agent-context.ts`, `.gitignore`, and `.github/workflows/deploy.yml` as an inactive reference pattern pending scaffold
+
+- Initial application scaffold and full feature implementation (v0.1.0): Vue 3 + TypeScript + Vite + Pinia frontend with Apache ECharts visualizations
+- Google Takeout ingestion for `watch-history.json` and `watch-history.html`, raw-file and multi-zip/split-archive drops, with rewatches preserved as separate watch events and search history ignored
+- All-time / by-year / by-month / by-day detailed dashboard (Philippine Time bucketing): dual-axis watch + video-length timelines, calendar heatmap, weekday × hour heatmap, channel rankings/treemap/donut, duration histogram, most-rewatched and longest-video tables, filters, and CSV export
+- Shareable Summary window with a manually entered name/email heading (“{name}’s Watch History”) and one-click PNG download (titles opt-in only)
+- Video-length enrichment: bundled yt-dlp sidecar in the Tauri desktop exe (batched, timeouts, bisection retries, rate-limit backoff, optional user proxy, cancellation) and optional BYO-key YouTube Data API v3 fetching in the web build, with on-device length caching and coverage reporting
+- Tauri 2 Windows shell adapted from the Lexinc reference implementation (minimal Rust commands for native file picking and yt-dlp lengths), checksum-pinned yt-dlp sidecar fetching for local dev and CI, and a `release-tauri.yml` workflow that attaches NSIS/MSI/standalone assets to GitHub Releases with version-triple verification
+- GitHub repository initiated at `rmofq/Youtube-Watch-History-Visualizer`; Pages deploy workflow updated to the Node 24 LTS pin and activated via the `build:pages` script with the confirmed exact-case `VITE_BASE` subpath
+- Vitest suite covering ingestion (JSON/HTML, rewatches, malformed rows), Philippine-Time bucketing, aggregates/streaks/coverage, Data API batching/quota handling, and formatting; codebase docs (`ARCHITECTURE.md`, `MODULE_OWNERSHIP.md`, `AI_CONTEXT.md`, `CODEBASE_MAP.md`, handoffs) updated to the real implementation and generated indexes regenerated
+
+### Changed
+
+- Renamed the project and folder from "Youtube History Visualizer" to "Youtube Watch History Visualizer"; updated all internal references including the provisional Pages `VITE_BASE` in `.github/workflows/deploy.yml` (subsequently confirmed against the created remote)
+- CI Node pin updated from 20 (end-of-life 2026-04-30) to 24 LTS in the Pages deploy workflow and the new desktop release workflow

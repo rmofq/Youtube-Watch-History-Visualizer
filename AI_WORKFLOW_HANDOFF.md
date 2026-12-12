@@ -20,6 +20,7 @@ The workflow is defined by the **Lexinc** repo. Copy these files from there
 (source root: `C:\Projects\Lexinc`) into the new project and adapt:
 
 **Repository root** (copy from Lexinc root)
+
 - `AGENTS.md` — agent rules, code standards, shared-file coordination
 - `CONTRIBUTING.md` — GitHub workflow + PR merge policy. Do **not** hand-edit a
   marked shared merge-policy block; regenerate it with the project's sync script.
@@ -27,6 +28,7 @@ The workflow is defined by the **Lexinc** repo. Copy these files from there
 - `CHANGELOG.md` — `## Unreleased` on top, then `## vX.Y.Z - YYYY-MM-DD` sections
 
 **`docs/`** (copy from Lexinc `docs/`)
+
 - `docs/AI_CONTEXT.md` — compact briefing (agent reads this first)
 - `docs/NEXT_AGENT_HANDOFF.md` — the source project's own handoff (template)
 - `docs/AGENT_HANDOFF.md` — handoff template / running history
@@ -37,7 +39,7 @@ The workflow is defined by the **Lexinc** repo. Copy these files from there
 - `docs/agent-context/*.md` — one per domain (read only the relevant one)
 - `docs/generated/*.md` — file/import/entry-point indexes (regenerate with the
   project's script after structural changes)
-**Tooling references** (copy/adapt from Lexinc)
+  **Tooling references** (copy/adapt from Lexinc)
 
 - `.github/workflows/deploy.yml` — Pages deploy (push-to-`main` +
   `workflow_dispatch` for manual redeploy recovery)
@@ -47,17 +49,18 @@ The workflow is defined by the **Lexinc** repo. Copy these files from there
   reference pattern for any "drop files in a folder" codegen
 - `scripts/` — helper scripts (e.g. contention/doc generators)
 
-**Adoption status for this project (Youtube Watch History Visualizer, 2026-12-12):**
-`deploy.yml` is adopted as an **inactive** reference pattern (header comment
-marks it provisional); no published-release artifact workflow exists yet (the
-Lexinc Tauri workflow is platform-specific and was not copied — define one at
-scaffold/platform-decision time per §3 `-release`); `vite.config.ts` was not
-copied (no build stack exists yet — its `VITE_BASE` pattern is recorded in
-`docs/ARCHITECTURE.md`); `scripts/generate-agent-context.ts` is copied with
-domain hints adapted to this project's proposed domains, and Lexinc's
-game-specific scripts (normalize/verify-dict/balance-sim/render-interludes)
-and contention script were not carried over (the latter needs git history;
-revisit once history exists).
+**Adoption status for this project (Youtube Watch History Visualizer, updated
+2026-12-12 at scaffold):** `deploy.yml` is adopted and active (Node 24 pin;
+`build:pages` honors the confirmed `VITE_BASE`); a published-release artifact
+workflow exists (`.github/workflows/release-tauri.yml`, adapted from Lexinc's
+Tauri workflow — version-triple check, pinned yt-dlp sidecar download with
+checksum verification, NSIS/MSI/standalone assets); `vite.config.ts` adopts
+Lexinc's `VITE_BASE || "./"` pattern without the playlist plugin (project-
+specific); `scripts/generate-agent-context.ts` is copied with domain hints
+adapted to this project's real domains, and Lexinc's game-specific scripts
+(normalize/verify-dict/balance-sim/render-interludes) and contention script
+were not carried over (the latter needs git history; revisit once history
+exists — it now does).
 
 **Also bring from the target project itself:** manifests + lockfile, build/tool
 configs, all source + assets, and its own CI workflows — §1 only seeds the
@@ -101,8 +104,7 @@ Hard rules (do not violate):
 - TypeScript strict, no `any` (per `AGENTS.md`). No comments unless
   explicitly requested.
 - Every PR requires a `README.md` + `CHANGELOG.md` assessment (see §3).
-- Use the project's pinned runtime for validation (Node 20 in CI; align the
-  local runtime before trusting local validation — see §6).
+- Use the project's pinned runtime for validation (Node 24 LTS in CI; see §6).
 - Check the host shell first (Windows PowerShell 5.1: no `&&`; plain `curl`
   may alias to Invoke-WebRequest — use `curl.exe`).
 ```
@@ -117,6 +119,7 @@ Every PR requires a `README.md` + `CHANGELOG.md` assessment and a meaningful
 `CHANGELOG.md` entry under `## Unreleased`.
 
 ### `-push` — normal feature flow (no release artifacts)
+
 1. `git checkout -b <type>/<slug>` from `main` (`feat/`, `fix/`, `docs/`, …).
 2. Implement; stage only intended files.
 3. Assess & update `README.md`; add a `CHANGELOG.md` entry under `## Unreleased`.
@@ -126,6 +129,7 @@ Every PR requires a `README.md` + `CHANGELOG.md` assessment and a meaningful
    delete the branch, verify a clean tree.
 
 ### `-release` — `-push` flow + published Release (with built artifacts)
+
 1. Run the full `-push` flow, plus a version bump in the same PR: one version
    across every manifest the project declares (once scaffolded: `package.json`,
    lockfile, and any app/desktop config the scaffold establishes). Change the
@@ -139,11 +143,13 @@ Every PR requires a `README.md` + `CHANGELOG.md` assessment and a meaningful
    dispatch is only to rebuild assets for an existing tag.
 
 ### `-refactor` — same flow, internal-only changes
+
 Identical mechanics. Use for audits, dead-code removal, performance fixes, and
 tooling/doc changes — **no user-facing features**. Still needs a `CHANGELOG.md`
 entry (usually `Changed`/`Fixed`).
 
 ### PR merge policy
+
 - Prefer squash: `gh pr merge <PR_NUMBER> --auto --squash`.
 - No `--admin` bypass unless the user explicitly approves.
 - After merge: PR state `MERGED`, fetch + fast-forward `main`, delete branch,
@@ -153,65 +159,63 @@ entry (usually `Changed`/`Fixed`).
 
 ## 4. Commands & validation (completed for this project, 2026-12-12)
 
-Intended validation set, following the Lexinc reference project. **None of
-these run yet** — there is no `package.json`/lockfile until the scaffold task.
-Update this table (and `AGENTS.md` → Commands) in the scaffold PR.
+Validation set for this project (scaffolded 2026-12-12; also in `AGENTS.md` →
+Commands, kept in sync in the same PR):
 
-| Action | Command |
-|---|---|
-| Dev server | `npm run dev` |
-| Typecheck | `npm run typecheck` — must pass clean |
-| Lint | `npm run lint` — 0 errors required (pre-existing warnings tolerated) |
-| Tests | `npm test` — all must pass |
-| Production build | `npm run build` (typecheck + build); `npm run build:pages` for the GitHub Pages base path once the Pages pattern is activated |
-| Format | `npm run format` |
-| Regenerate indexes | `npx tsx scripts/generate-agent-context.ts` (needs scaffold devDependencies `tsx`/`typescript`) |
+| Action                | Command                                                                                   |
+| --------------------- | ----------------------------------------------------------------------------------------- |
+| Dev server            | `npm run dev`                                                                             |
+| Typecheck             | `npm run typecheck` — must pass clean                                                     |
+| Lint                  | `npm run lint` — 0 errors required (pre-existing warnings tolerated)                      |
+| Tests                 | `npm test` — all must pass                                                                |
+| Production build      | `npm run build` (typecheck + build); `npm run build:pages` for the GitHub Pages base path |
+| Format                | `npm run format`                                                                          |
+| Regenerate indexes    | `npm run generate:index`                                                                  |
+| Desktop sidecar (dev) | `npm run fetch:yt-dlp`                                                                    |
 
-Pinned runtime: Node 20 in CI (`.github/workflows/deploy.yml`). The adoption
-host reported Node v24.5.0 / npm 11.5.1 — see §6 before trusting local runs.
+Pinned runtime: Node 24 LTS in CI (`.github/workflows/deploy.yml`,
+`.github/workflows/release-tauri.yml`); local host Node v24.5.0 / npm 11.5.1.
 
 **Before any PR/merge:** typecheck + lint + tests + production build.
 Record environment gotchas (base paths, env vars, runtime) in §6.
 
 ---
 
-## 5. Project snapshot (completed for this project, 2026-12-12)
+## 5. Project snapshot (completed for this project, updated 2026-12-12 at scaffold)
 
-- **Name / one-liner:** Youtube Watch History Visualizer — a tool to visualize a
-  user's own YouTube watch history. Exact input format (e.g. a Google Takeout
-  history export) and feature scope are to be confirmed in the first
-  implementation task.
-- **Stack:** TBD at scaffold. Target constraints already fixed: TypeScript
-  strict, no `any`, tests with synthetic fixtures only. Reference pattern is
-  Lexinc (Vue 3 + Vite + Pinia + Tailwind + Vitest, Node 20 CI) — a pattern to
-  adopt or deliberately replace at scaffold, not a decision already made. No
-  `package.json`, lockfile, or source exists at adoption.
-- **Entry points:** None yet. Defined by the scaffold task (root app component /
-  main module), then recorded here and in `docs/ARCHITECTURE.md`.
-- **Composition root:** None yet. TBD at scaffold; must stay thin (state,
-  initialization, wiring only — see `docs/ARCHITECTURE.md`).
-- **Owning domains (proposed):** ingestion → history import/parsing into a
-  normalized model; analysis → aggregation/statistics (pure functions);
-  visualization/frontend → charts/timelines/components; state → composition
-  root/store wiring and any persistence boundary. Detail (proposed) in
-  `docs/MODULE_OWNERSHIP.md`; meeting it is a scaffold deliverable to confirm.
-- **Shared services:** None yet. Candidates to define at scaffold: shared
-  parsing utilities, config/constants, formatting. Privacy rule is already in
-  force: never commit real history exports or secrets; synthetic fixtures only.
-- **Shared / high-contention files:** None exist yet. Prospective single-owner
-  files (name concretely at scaffold): composition root/store module, root app
-  component, ingestion output model (shared contract), shared configuration,
-  `package.json`/tooling config. Existing governance files (`AGENTS.md`,
-  `CONTRIBUTING.md`, this handoff, `docs/*`) are integration-owner files.
-- **Deploy targets:** Planned pattern: GitHub Pages via
-  `.github/workflows/deploy.yml` (adopted, **inactive** until scaffold +
-  remote + Pages exist; `VITE_BASE` value is provisional pending the real
-  remote repo name — see §6). No desktop/release-artifact target defined yet;
-  the `-release` artifact workflow is a scaffold/platform decision.
-- **Repository state at adoption:** branch `main`, no commits, no remote,
-  working tree contains only the adopted governance layer. Reference project
-  Lexinc (`C:\Projects\Lexinc`) is read-only source-of-truth for §1; nothing
-  under it was modified.
+- **Name / one-liner:** Youtube Watch History Visualizer — a local-first tool
+  visualizing a user's own YouTube watch history from a Google Takeout export
+  (`watch-history.json`/`watch-history.html`), by day/month/year in Philippine
+  Time, with video-length statistics, a PNG summary, and a detailed dashboard.
+- **Stack:** Vue 3 + TypeScript strict + Vite + Pinia + Apache ECharts +
+  `@zip.js/zip.js` + Tauri 2 (pattern copied from Lexinc) + Vitest; Node 24 LTS
+  CI pin. No `any` (lint error); synthetic test fixtures only.
+- **Entry points:** `src/main.ts` (bootstrap), `src/App.vue` (root shell),
+  `src/state/store.ts` (Pinia composition root), `src-tauri/src/main.rs`.
+- **Composition root:** `src/state/store.ts` + `src/App.vue`, kept thin —
+  wiring/state only; statistics live in `src/analysis/`, parsing in
+  `src/ingestion/`, chart shapes in `src/visualization/`.
+- **Owning domains (real):** ingestion (`src/ingestion/` — normalized model,
+  zip/JSON/HTML parsing, length providers), analysis (`src/analysis/` — pure
+  aggregates), visualization (`src/visualization/` + `src/components/`), state
+  (`src/state/`). Detail in `docs/MODULE_OWNERSHIP.md`.
+- **Shared services:** `WatchEvent` + PH-time helpers (`src/ingestion/model.ts`,
+  cross-domain contract), ECharts option builders (`src/visualization/chartOptions.ts`),
+  display formatting (`src/visualization/format.ts`). Privacy rule in force:
+  never commit real history exports or secrets; synthetic fixtures only.
+- **Shared / high-contention files (single-owner):**
+  `src/state/store.ts`, `src/App.vue`, `src/ingestion/model.ts`, `package.json`
+  - lockfile/tooling configs, and the version triple `package.json` /
+    `src-tauri/tauri.conf.json` / `src-tauri/Cargo.toml`. Governance files are
+    integration-owner files.
+- **Deploy targets:** GitHub Pages via `.github/workflows/deploy.yml` (Node 24,
+  `VITE_BASE=/Youtube-Watch-History-Visualizer/` confirmed against the remote)
+  and Windows desktop releases via `.github/workflows/release-tauri.yml`
+  (NSIS/MSI/standalone zip with pinned yt-dlp sidecar, on published Releases).
+- **Repository state:** branch `main` with initial governance commit
+  `e44c303` pushed to `origin` (`rmofq/Youtube-Watch-History-Visualizer`,
+  public); application work proceeds on `feat/youtube-watch-history-visualizer`
+  via PR. Reference project Lexinc (`C:\Projects\Lexinc`) remains read-only.
 
 ---
 
@@ -223,9 +227,9 @@ One bullet per hard-won lesson. Categories to watch for in any project:
   hosting subpaths), a wrong-case base path 404s all assets → blank page. Verify
   with `curl -I` on the exact referenced URLs after deploy. (Lexinc lesson:
   Pages base changed `/lexinc/` → `/Lexinc/` fixed a blank page.) For this
-  project, `deploy.yml`'s provisional `VITE_BASE=/Youtube-Watch-History-Visualizer/`
-  must be verified against the real remote repo name/casing before activation —
-  there is no remote yet, so do not treat the folder name as proof.
+  project, `deploy.yml`'s `VITE_BASE=/Youtube-Watch-History-Visualizer/` was
+  confirmed exact-case against the created remote `rmofq/Youtube-Watch-History-Visualizer`
+  at scaffold; re-verify with `curl -I` after the first Pages deploy anyway.
 - **Generated files:** if a manifest/index is generated at build time, commit it
   (so typecheck/tests pass on a clean clone) and regenerate via the build; add a
   dev watcher if files are dropped in by hand. Watch for line-ending phantom
@@ -235,7 +239,7 @@ One bullet per hard-won lesson. Categories to watch for in any project:
   (needs scaffold devDependencies).
 - **Deploy-step races:** some deploy actions fetch a just-uploaded artifact and
   can fail transiently ("0 artifacts" / "duplicate artifact"). Re-running the
-  *same* run accumulates artifacts — start a **fresh** run instead (manual
+  _same_ run accumulates artifacts — start a **fresh** run instead (manual
   dispatch via `workflow_dispatch`, or a new merge). Enable `workflow_dispatch`
   for on-demand redeploys. (Adopted in `deploy.yml` from the Lexinc pattern.)
 - **Shell differences:** confirm the host shell before chaining commands
@@ -252,28 +256,26 @@ One bullet per hard-won lesson. Categories to watch for in any project:
   PRs. Tests use small synthetic fixtures only. `.gitignore` guards common
   local-data names (`imports/`, `*.local.json|html|csv`); that is a backstop,
   not a license to drop real exports anywhere in the tree.
-- **Runtime pin vs. local host (adoption-time discrepancy):** CI pins Node 20
-  (`deploy.yml`), but the adoption host runs Node v24.5.0 / npm 11.5.1. Align
-  the local runtime to Node 20 (or deliberately update the pin in the scaffold
-  PR) before trusting local validation results; record the outcome here.
-- **Empty-repo start:** at adoption this repo has branch `main` with **no
-  commits and no remote**. The branch → PR → squash-merge flow needs an initial
-  history: the first commit cannot be PR-merged into a nonexistent base, so
-  its landing route (initial commit on `main` vs. bootstrap PR against a first
-  commit) is a user decision to make with the first task — do not improvise it
-  silently, and never thereafter commit directly to `main`.
+- **Runtime pin vs. local host (resolved at scaffold):** CI was updated from
+  Node 20 (EOL 2026-04-30) to the Node 24 LTS pin in both workflows; the local
+  host runs Node v24.5.0 / npm 11.5.1, matching the pin's major. Do not
+  downgrade the pin back to 20.
+- **Empty-repo start (resolved):** the first commit (`e44c303`, governance
+  layer) landed directly on `main` as the bootstrap exception — a PR needs an
+  existing base — and was pushed to the new remote. All application work is on
+  `feat/youtube-watch-history-visualizer` via PR; never commit directly to
+  `main` thereafter.
 - **No sync script exists (yet):** `CONTRIBUTING.md`'s marked shared
   merge-policy block was copied from Lexinc, but `C:\Projects\Sync-Contributing.ps1`
   and `C:\Projects\GITHUB_FLOW_TEMPLATE.md` do not exist at adoption time
   (verified). The copied block is operative as written; do not reference the
   missing script as if it works. If a sync mechanism is later provided,
   switch to regenerating via it instead of hand-editing the block.
-- **Reference ≠ decision:** Lexinc's stack (Vue/Vite/Pinia/Tauri), its
-  `vite.config.ts` playlist plugin, and its game scripts are reference
-  patterns only for this project. Nothing about this app's framework, input
-  format, or features is decided until the first implementation task says so
-  — docs marking domains/paths "proposed/TBD" must be replaced with facts in
-  the scaffold PR, not left as permanent hedges.
+- **Reference ≠ decision (resolved at scaffold):** Lexinc's stack choices were
+  evaluated and deliberately adopted where recorded in
+  `docs/ARCHITECTURE.md` (Vue/Vite/Pinia/Tauri patterns, `VITE_BASE` handling),
+  with project-specific adaptations (yt-dlp sidecar, length providers,
+  ECharts). The playlist plugin and game scripts were not carried over.
 
 ---
 
@@ -293,11 +295,11 @@ One bullet per hard-won lesson. Categories to watch for in any project:
 
 ## 8. First actions in a new workspace (checklist)
 
-**Status for Youtube Watch History Visualizer adoption (2026-12-12):** item 1 done
-(pack copied/adapted, §§2/4/5/6 completed); items 2–5 pending the scaffold
-task (no `package.json` to install from, no commits/remote yet — see §6
-"Empty-repo start"); item 3's §2 prompt was run at adoption and reported;
-item 6 awaits the user's first task.
+**Status for Youtube Watch History Visualizer (updated 2026-12-12 at
+scaffold):** items 1–5 done (pack adopted; remote created and initial `main`
+commit pushed; deps installed from the lockfile; §2 prompt run at adoption;
+validation green — see the scaffold PR); item 6 is the standing rule for all
+future work.
 
 1. Copy this pack in; create the §1 files that are missing; fill §5–§6.
 2. Install deps with the pinned runtime (`npm ci` / equivalent).
@@ -309,5 +311,5 @@ item 6 awaits the user's first task.
 
 ---
 
-*Portable workflow pack. Adopt it per project, fill §§5–6, and keep it current
-in the same PRs that change workflows, ownership, or project state.*
+_Portable workflow pack. Adopt it per project, fill §§5–6, and keep it current
+in the same PRs that change workflows, ownership, or project state._

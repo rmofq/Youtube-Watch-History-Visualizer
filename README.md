@@ -1,38 +1,57 @@
 # Youtube Watch History Visualizer
 
-A tool to visualize your own YouTube watch history.
+Visualize your own YouTube watch history from a Google Takeout export — watches and total **video length** by day, month, and year, with a shareable summary card. Everything is parsed locally in your browser or in the desktop exe; nothing is uploaded.
 
-## Status
+## Features
 
-Greenfield — the workflow/governance layer is in place (`AGENTS.md`, `CONTRIBUTING.md`, `docs/`, `AI_WORKFLOW_HANDOFF.md`), but the application itself has not been scaffolded yet. There is no `package.json`, dev server, or build to run. The first implementation task will choose the stack, input format (e.g. a YouTube history export), and feature scope, and update this file in the same PR.
+- **Import**: drop a Google Takeout `.zip` containing `watch-history.json` (or `watch-history.html`), a raw JSON/HTML history file, or several split Takeout zips at once. Search history is ignored. Rewatches are kept and counted as separate watches.
+- **Detailed view**: All-time / by-year / by-month / by-day dashboard with dual-axis timelines (watches + total video length), a GitHub-style calendar heatmap, weekday × hour heatmap, top channels (by watches and by length), treemap + donut share, duration histogram, most-rewatched and longest-video tables, date/channel filters, and CSV export of the current scope.
+- **Summary view**: a screenshot-ready card headed “{your name}’s Watch History” (the name/email label is yours to type — the Takeout file contains no account name), with headline totals and yearly bars. Download it as a PNG to share. Video titles are excluded from the image unless you opt in.
+- **Video lengths**: lengths are the full length of each video started (playback speed is not accounted for, and the UI labels them “video length”, never watch time).
+  - **Desktop exe**: fetched automatically with the bundled yt-dlp sidecar — no setup, API key, or Python required. Handles timeouts, batch retries/bisection, backoff on rate limiting, cancellation, and an optional user-supplied proxy.
+  - **Web (GitHub Pages)**: optional, using your own YouTube Data API v3 key (batched 50 IDs per request). Lengths are cached on-device per video ID, so re-imports only fetch new videos.
+  - Videos whose length is unavailable (deleted, private, live) are reported as unknown with a coverage percentage — never estimated.
+- **Timezone**: all day/month/year bucketing uses Philippine Time (Asia/Manila).
+- **Privacy**: history records stay in memory only. Only preferences (display name, last folder, optional API key/proxy) and the length cache are stored locally on your device, and only if you choose to remember them. Never commit real Takeout exports or screenshots containing them.
 
-## Planned setup (once scaffolded)
+## Run it
 
-Following the reference project's validation set (see `CONTRIBUTING.md`):
+- **Web**: <https://rmofq.github.io/Youtube-Watch-History-Visualizer/> (GitHub Pages build of this repo)
+- **Windows exe**: download the NSIS installer, MSI, or standalone zip (exe + yt-dlp sidecar) from [GitHub Releases](../../releases). The exe requires the Microsoft Edge WebView2 runtime (preinstalled on Windows 11; the installer can fetch it). Binaries are unsigned, so Windows SmartScreen may warn on first run.
 
-1. Clone the repo.
-2. `npm ci` (installs from the lockfile; Node 20 is the pinned CI runtime)
-3. `npm run dev` — dev server
-4. `npm run build` — typecheck + production build
+### Getting your Takeout file
 
-## Scripts (planned)
+1. Go to Google Takeout, select **YouTube and YouTube Music** → history (and optionally subtitles), and choose **JSON** export format if offered.
+2. Download the zip and drop it onto the app (or use it with the exe’s desktop file dialog, which reopens at your last-used folder).
 
-| Script | Description |
-|---|---|
-| dev | Start dev server |
-| build | Typecheck + production build |
-| typecheck | Typecheck, must pass clean |
-| lint | Lint, 0 errors required |
-| test | Run test suite |
-| format | Formatter |
+## Development
 
-## Privacy
+Prerequisites: Node 24 (CI pin; Node ≥22 works locally), npm. For the desktop shell additionally: Rust stable (MSVC target) and Visual Studio Build Tools with the C++ workload, plus WebView2.
 
-Your watch history is personal data. Never commit real history exports or screenshots containing them; tests use small synthetic fixtures only.
+```powershell
+npm ci
+npm run dev          # web dev server on http://localhost:5173
+npm run tauri dev    # desktop shell (needs Rust + MSVC; run npm run fetch:yt-dlp once first)
+npm run build        # typecheck + production web build
+npm run build:pages  # Pages build (honors VITE_BASE)
+npm test             # Vitest unit tests (synthetic fixtures only)
+npm run typecheck    # vue-tsc --noEmit, must pass clean
+npm run lint         # ESLint, 0 errors required
+```
+
+Notes:
+
+- `npm run fetch:yt-dlp` downloads the pinned, checksum-verified `yt-dlp.exe` sidecar into `src-tauri/binaries/` (git-ignored; the release workflow fetches it in CI). The web build never needs it.
+- `npm run generate:index` regenerates `docs/generated/` codebase indexes.
+- Versioning for releases keeps `package.json`, `src-tauri/tauri.conf.json`, and `src-tauri/Cargo.toml` in sync; the release workflow verifies the tag matches all three, then attaches the NSIS/MSI/standalone assets to the GitHub Release.
+
+## Stack
+
+Vue 3 + TypeScript (strict) + Vite + Pinia · Apache ECharts (vue-echarts) · `@zip.js/zip.js` (entry-only extraction) · Tauri 2 for the Windows exe (pattern copied from the reference Lexinc project) · Vitest. See `docs/ARCHITECTURE.md` and `docs/MODULE_OWNERSHIP.md`.
 
 ## Workflow
 
-This project uses the `-push` / `-release` / `-refactor` flow defined in `AI_WORKFLOW_HANDOFF.md` §3: branch from `main` → PR → validation → squash-merge, with a `README.md` + `CHANGELOG.md` assessment on every PR. See `CONTRIBUTING.md`.
+This project uses the `-push` / `-release` / `-refactor` flow in `AI_WORKFLOW_HANDOFF.md` §3 and `CONTRIBUTING.md`: branch from `main` → PR → validation → squash-merge, with a `README.md` + `CHANGELOG.md` assessment on every PR.
 
 ## License
 

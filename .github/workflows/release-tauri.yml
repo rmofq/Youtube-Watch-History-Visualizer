@@ -1,0 +1,147 @@
+name: Windows Desktop Release
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing GitHub release tag to build and upload
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tauri-release-${{ github.event.release.tag_name || inputs.tag }}
+  cancel-in-progress: false
+
+env:
+  RELEASE_TAG: ${{ github.event.release.tag_name || inputs.tag || '' }}
+  RELEASE_LABEL: ${{ github.event.release.tag_name || inputs.tag }}
+  YTDLP_VERSION: "2026.07.04"
+
+jobs:
+  build-windows:
+    name: Build Windows installers and standalone executable
+    if: github.event_name != 'pull_request'
+    runs-on: windows-latest
+    steps:
+      - name: Checkout release source
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ github.repository }}
+          ref: ${{ github.event.release.tag_name || inputs.tag || github.sha }}
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+
+      - name: Cache Rust artifacts
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+
+      - name: Verify release tag matches package versions
+        shell: pwsh
+        run: |
+          $packageVersion = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          $tauriVersion = (Get-Content src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).version
+          $cargoText = Get-Content src-tauri/Cargo.toml -Raw
+          $cargoVersionMatch = [regex]::Match($cargoText, '(?m)^version\s*=\s*"([^"]+)"')
+          if (-not $cargoVersionMatch.Success) { throw 'Could not read the Cargo package version.' }
+          $cargoVersion = $cargoVersionMatch.Groups[1].Value
+          $expectedTag = "v$packageVersion"
+          if ($env:RELEASE_TAG -ne $expectedTag -or $tauriVersion -ne $packageVersion -or $cargoVersion -ne $packageVersion) {
+            throw "Release tag or app versions do not match: tag=$env:RELEASE_TAG package=$packageVersion tauri=$tauriVersion cargo=$cargoVersion"
+          }
+
+      - name: Download pinned yt-dlp sidecar
+        shell: pwsh
+        run: |
+          $base = "https://github.com/yt-dlp/yt-dlp/releases/download/$env:YTDLP_VERSION"
+          $tempExe = Join-Path $env:RUNNER_TEMP "yt-dlp.exe"
+          $tempSums = Join-Path $env:RUNNER_TEMP "SHA2-256SUMS"
+          Invoke-WebRequest -Uri "$base/yt-dlp.exe" -OutFile $tempExe
+          Invoke-WebRequest -Uri "$base/SHA2-256SUMS" -OutFile $tempSums
+          $expected = $null
+          foreach ($line in Get-Content -LiteralPath $tempSums) {
+            if ($line -match '^([0-9a-fA-F]{64})\s+\*?yt-dlp\.exe\s*$') { $expected = $matches[1].ToLowerInvariant(); break }
+          }
+          if (-not $expected) { throw 'Could not find yt-dlp.exe checksum.' }
+          $actual = (Get-FileHash -LiteralPath $tempExe -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($actual -ne $expected) { throw 'yt-dlp.exe checksum mismatch.' }
+          New-Item -ItemType Directory -Force -Path src-tauri\binaries | Out-Null
+          Copy-Item -LiteralPath $tempExe -Destination src-tauri\binaries\yt-dlp-x86_64-pc-windows-msvc.exe -Force
+
+      - name: Install frontend dependencies
+        run: npm ci
+
+      - name: Build Windows installers
+        uses: tauri-apps/tauri-action@v1
+        with:
+          tauriScript: npx tauri
+          uploadUpdaterJson: false
+          args: --target x86_64-pc-windows-msvc
+
+      - name: Collect Windows release assets
+        shell: pwsh
+        run: |
+          $targetRoot = 'src-tauri\target\x86_64-pc-windows-msvc\release'
+          $bundleRoot = Join-Path $targetRoot 'bundle'
+          $nsisInstallers = @(Get-ChildItem -Path (Join-Path $bundleRoot 'nsis') -Filter '*-setup.exe' -File)
+          $msiInstallers = @(Get-ChildItem -Path (Join-Path $bundleRoot 'msi') -Filter '*.msi' -File)
+          $standalone = Join-Path $targetRoot 'youtube-watch-history-visualizer.exe'
+          if ($nsisInstallers.Count -eq 0) { throw 'Tauri did not produce an NSIS setup executable.' }
+          if ($msiInstallers.Count -eq 0) { throw 'Tauri did not produce an MSI installer.' }
+          if (-not (Test-Path -LiteralPath $standalone)) { throw "Tauri did not produce the standalone executable: $standalone" }
+
+          $assetsDirectory = Join-Path $env:GITHUB_WORKSPACE 'release-assets'
+          New-Item -ItemType Directory -Path $assetsDirectory -Force | Out-Null
+          foreach ($installer in ($nsisInstallers + $msiInstallers)) {
+            Copy-Item -LiteralPath $installer.FullName -Destination $assetsDirectory -Force
+          }
+          $standaloneName = "Youtube-Watch-History-Visualizer-$env:RELEASE_LABEL-x64-standalone.zip"
+          $standaloneDir = Join-Path $env:RUNNER_TEMP 'standalone'
+          New-Item -ItemType Directory -Path $standaloneDir -Force | Out-Null
+          Copy-Item -LiteralPath $standalone -Destination (Join-Path $standaloneDir 'youtube-watch-history-visualizer.exe') -Force
+          Copy-Item -LiteralPath 'src-tauri\binaries\yt-dlp-x86_64-pc-windows-msvc.exe' -Destination (Join-Path $standaloneDir 'yt-dlp.exe') -Force
+          Compress-Archive -Path (Join-Path $standaloneDir '*') -DestinationPath (Join-Path $assetsDirectory $standaloneName) -Force
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: youtube-watch-history-visualizer-windows-${{ env.RELEASE_LABEL }}
+          path: release-assets/*
+          if-no-files-found: error
+          retention-days: 1
+
+  publish-release-assets:
+    name: Attach Windows assets to release
+    needs: build-windows
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - name: Download Windows build artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: youtube-watch-history-visualizer-windows-${{ env.RELEASE_LABEL }}
+          path: release-assets
+
+      - name: Upload Windows assets to GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ env.RELEASE_TAG }}
+          files: release-assets/*
+          fail_on_unmatched_files: true
+          overwrite_files: true

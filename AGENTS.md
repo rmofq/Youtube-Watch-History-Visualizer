@@ -7,28 +7,30 @@
 
 ## Project
 
-Youtube Watch History Visualizer: a tool to visualize a user's own YouTube watch history (exact input format and feature scope to be confirmed in the first implementation task).
+Youtube Watch History Visualizer: a local-first tool to visualize a user's own YouTube watch history from a Google Takeout export (`watch-history.json`/`watch-history.html` in a zip or raw), by day, month, and year in Philippine Time, including total video-length statistics (yt-dlp in the desktop exe, optional BYO-key YouTube Data API on the web), a shareable PNG summary, and a detailed ECharts dashboard. Ships as GitHub Pages + a Tauri Windows exe from one Vue 3/TypeScript codebase (v0.1.0).
 
-**Status at adoption:** greenfield. This repository contains only the adopted workflow/governance layer (this file, `CONTRIBUTING.md`, `README.md`, `CHANGELOG.md`, `docs/`, `scripts/generate-agent-context.ts`, `.github/workflows/deploy.yml` as a reference pattern, and `AI_WORKFLOW_HANDOFF.md`). There is no application source, `package.json`, or lockfile yet, and no git history or remote. Do not assume a framework, entry point, or store exists until the scaffold task creates and documents them.
+**Status:** scaffolded and implemented. GitHub remote `rmofq/Youtube-Watch-History-Visualizer` exists (public for Pages; exact-case `VITE_BASE` confirmed). Real entry points, domains, and shared files are documented in `docs/ARCHITECTURE.md`, `docs/MODULE_OWNERSHIP.md`, and `docs/CODEBASE_MAP.md`; do not assume scaffold-era placeholders (`proposed` domains/layouts) are operative where those docs name real files.
 
 ## Commands
 
-Defined by the scaffold task; the intended validation set follows the reference project (Lexinc) and `AI_WORKFLOW_HANDOFF.md` §4:
+Scaffolded validation set (Node 24 LTS pin in CI; `engines >=22` locally):
 
-- `npm run dev` - dev server
-- `npm run build` - typecheck + production build
+- `npm run dev` - dev server (Vite, port 5173; also the Tauri `devUrl`)
+- `npm run build` - typecheck (`vue-tsc`) + production build
+- `npm run build:pages` - typecheck + Pages build honoring `VITE_BASE`
 - `npm run typecheck` - typecheck, must pass clean
 - `npm run lint` - lint, 0 errors required (pre-existing warnings tolerated)
-- `npm test` - test suite, all must pass
-- `npm run format` - formatter
-
-These commands do not run until the scaffold task adds `package.json`. Update this section in the same PR that scaffolds the project.
+- `npm test` - test suite (Vitest), all must pass
+- `npm run format` - formatter (Prettier)
+- `npm run generate:index` - regenerate `docs/generated/` codebase indexes
+- `npm run fetch:yt-dlp` - fetch the pinned/checksum-verified yt-dlp sidecar for desktop dev (git-ignored binary)
+- `npx tauri dev|build` - desktop shell (requires Rust MSVC toolchain + VS Build Tools)
 
 ## Git workflow — mandatory
 
 - **Never commit or push directly to `main`.** Always branch from `main`, open a PR, run validation, and merge through the PR.
 - `-push` — run the normal feature-branch, PR, checks, and merge flow; never push directly to `main`; assess and update `README.md` and `CHANGELOG.md`.
-- `-release` — run the `-push` flow first (including the approved version bump), then publish a GitHub Release whose tag matches the approved package version; the published-release workflow (to be defined for this project's platform at scaffold time) builds and attaches release artifacts; assess and update `README.md` and `CHANGELOG.md`.
+- `-release` — run the `-push` flow first (including the approved version bump kept in sync across `package.json`, `src-tauri/tauri.conf.json`, and `src-tauri/Cargo.toml`), then publish a GitHub Release whose tag matches that version; the published-release workflow (`.github/workflows/release-tauri.yml`) builds the Windows installers/standalone zip (with the pinned yt-dlp sidecar) and attaches them to the release; assess and update `README.md` and `CHANGELOG.md`.
 - `-refactor` — run the same push workflow (branch → PR → checks → merge to `main`); use for internal-only changes (code audits, removing deprecated code, fixing performance issues) with no user-facing feature additions; assess and update `README.md` and add a meaningful `CHANGELOG.md` entry under `## Unreleased`.
 - Every PR requires a `README.md` and `CHANGELOG.md` assessment; add a meaningful `CHANGELOG.md` entry under `## Unreleased` when applicable.
 - Run typecheck, lint, tests, and the production build before proposing a PR or merge.
@@ -42,7 +44,7 @@ These commands do not run until the scaffold task adds `package.json`. Update th
 
 ## Architecture Constraints
 
-- Keep the composition root thin; feature logic belongs in its owning domain module (proposed domains: ingestion, analysis, visualization/frontend, state — see `docs/MODULE_OWNERSHIP.md`).
+- Keep the composition root thin; feature logic belongs in its owning domain module (`src/ingestion/`, `src/analysis/`, `src/visualization/` + `src/components/`, `src/state/` — see `docs/MODULE_OWNERSHIP.md`).
 - No circular imports. Domain modules must not import the composition root/store; they receive state through context interfaces or props passed by the root.
 - Components call the store/root directly; UI/presentation stays separate from business logic.
 - **Privacy:** a user's watch history is personal data. Never commit real history exports, screenshots containing them, or tokens/secrets. Tests must use small synthetic fixtures only.
