@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## v1.5.0 — 2026-12-12
+
+Feature-complete milestone release (version jumped from v1.1.0 by choice; no breaking changes or data-format changes — saved analyses, length/unknown caches, and backup CSVs carry over untouched).
+
 ### Added
 
 - YouTube Data API quota hardening: `videos.list` now also requests `fields=items(id,contentDetails/duration)` (still `part=contentDetails`, 1 unit per 50-ID batch); video IDs omitted from API responses (deleted/private/live) are negative-cached on-device as “unknown” and skipped on future fetches/imports, with a **Retry unknown lengths** button to re-check them; on quota/`dailyLimitExceeded` (or any 403) the remaining batch queue halts immediately and all lengths fetched up to that point are saved instead of discarded
