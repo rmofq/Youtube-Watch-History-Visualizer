@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## v1.7.0 — 2026-12-13
+
 ### Added
 
 - Saved analyses dropdown: every analysis auto-saved on this device (up to 10, newest first) can be quickly restored from the import panel or the toolbar — pick by source file, watch count, and save date, with per-analysis delete. Existing single saved analyses migrate automatically, and known lengths now merge across all saved analyses
