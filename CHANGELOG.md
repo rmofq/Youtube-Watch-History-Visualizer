@@ -4,6 +4,7 @@
 
 ### Added
 
+- Saved analyses dropdown: every analysis auto-saved on this device (up to 10, newest first) can be quickly restored from the import panel or the toolbar — pick by source file, watch count, and save date, with per-analysis delete. Existing single saved analyses migrate automatically, and known lengths now merge across all saved analyses
 - Summary is now four pages — Overview (with favorite channel, peak hour, and busiest year highlights), Top channels, Most rewatched, and Longest videos, each with ranked thumbnails — downloadable individually or all at once as PNGs
 - Channel names are clickable everywhere they are shown (Top channels, tables, day list, summary) when Takeout provided a channel URL; hovering a channel bar, donut slice, or treemap block shows its monogram icon and stats, and clicking it opens the channel (channel displays use monogram icons, not video thumbnails)
 - Detailed view can separate YouTube from YouTube Music (source filter chips with counts; Music watches are badged in lists/tables). Categorization uses the Takeout `product` field, so it applies to JSON/CSV imports; HTML imports carry no product info and count as YouTube

@@ -24,6 +24,8 @@ Real files as scaffolded. See `docs/ARCHITECTURE.md` for the layer rationale and
 - `LengthSettings.vue` — length-fetch controls, API-key/proxy preferences, progress/coverage display.
 - `SummaryView.vue` — four-page shareable summary (Overview highlights, Top channels, Most rewatched, Longest videos) + per-page/all PNG export (`html-to-image`, explicit scroll dimensions); titles opt-in only.
 - `DetailedView.vue` — All/Year/Month/Day scopes, filters, KPI strip, charts, tables, day list, backup CSV export.
+- `SavedAnalysesPicker.vue` — saved-analyses dropdown (restore any on-device analysis by fingerprint; optional delete selected/all), used by ImportPanel and the App toolbar.
+- `savedAnalysis.ts` (in `src/state/`) — multi-snapshot on-device store (`ywhv.savedAnalyses`, ≤10, fingerprint-deduped, legacy single-key migration, quota trimming).
 
 ### State / composition root — `src/state/store.ts`, `src/App.vue`, `src/main.ts`
 

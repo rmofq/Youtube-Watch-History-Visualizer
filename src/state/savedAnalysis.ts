@@ -1,6 +1,9 @@
 import type { WatchEvent } from "../ingestion/model";
 
 const SAVED_ANALYSIS_KEY = "ywhv.savedAnalysis";
+const SAVED_ANALYSES_KEY = "ywhv.savedAnalyses";
+
+export const MAX_SAVED_ANALYSES = 10;
 
 export interface SavedAnalysisSnapshot {
   version: 1;
@@ -76,44 +79,104 @@ function isWatchEvent(value: unknown): value is WatchEvent {
   );
 }
 
-export function loadSavedAnalysis(): SavedAnalysisSnapshot | null {
+function parseSnapshot(value: unknown): SavedAnalysisSnapshot | null {
+  if (
+    !isRecord(value) ||
+    value.version !== 1 ||
+    typeof value.fingerprint !== "string" ||
+    !Array.isArray(value.events) ||
+    !value.events.every(isWatchEvent)
+  ) {
+    return null;
+  }
+  return {
+    version: 1,
+    savedAtMs: typeof value.savedAtMs === "number" ? value.savedAtMs : 0,
+    fingerprint: value.fingerprint,
+    sourceLabel: typeof value.sourceLabel === "string" ? value.sourceLabel : "",
+    events: value.events,
+    lengths: sanitizeLengths(value.lengths),
+  };
+}
+
+function loadLegacySavedAnalysis(): SavedAnalysisSnapshot | null {
   try {
     const raw = localStorage.getItem(SAVED_ANALYSIS_KEY);
     if (!raw) return null;
-    const parsed: unknown = JSON.parse(raw);
-    if (
-      !isRecord(parsed) ||
-      parsed.version !== 1 ||
-      typeof parsed.fingerprint !== "string" ||
-      !Array.isArray(parsed.events) ||
-      !parsed.events.every(isWatchEvent)
-    ) {
-      return null;
-    }
-    return {
-      version: 1,
-      savedAtMs: typeof parsed.savedAtMs === "number" ? parsed.savedAtMs : 0,
-      fingerprint: parsed.fingerprint,
-      sourceLabel: typeof parsed.sourceLabel === "string" ? parsed.sourceLabel : "",
-      events: parsed.events,
-      lengths: sanitizeLengths(parsed.lengths),
-    };
+    return parseSnapshot(JSON.parse(raw) as unknown);
   } catch {
     return null;
   }
 }
 
-export function saveSavedAnalysis(snapshot: SavedAnalysisSnapshot): boolean {
-  try {
-    localStorage.setItem(SAVED_ANALYSIS_KEY, JSON.stringify(snapshot));
-    return true;
-  } catch {
-    return false;
+function persistSavedAnalyses(list: SavedAnalysisSnapshot[]): SavedAnalysisSnapshot[] {
+  let trimmed = [...list].sort((a, b) => b.savedAtMs - a.savedAtMs).slice(0, MAX_SAVED_ANALYSES);
+  while (trimmed.length > 0) {
+    try {
+      localStorage.setItem(SAVED_ANALYSES_KEY, JSON.stringify(trimmed));
+      return trimmed;
+    } catch {
+      trimmed = trimmed.slice(0, -1);
+    }
   }
+  try {
+    localStorage.removeItem(SAVED_ANALYSES_KEY);
+  } catch {
+    // storage unavailable; nothing to persist
+  }
+  return [];
 }
 
-export function deleteSavedAnalysisStorage(): void {
+export function loadSavedAnalyses(): SavedAnalysisSnapshot[] {
   try {
+    const raw = localStorage.getItem(SAVED_ANALYSES_KEY);
+    if (raw) {
+      const parsed: unknown = JSON.parse(raw);
+      if (Array.isArray(parsed)) {
+        const seen = new Set<string>();
+        const list: SavedAnalysisSnapshot[] = [];
+        for (const item of parsed) {
+          const snapshot = parseSnapshot(item);
+          if (snapshot && !seen.has(snapshot.fingerprint)) {
+            seen.add(snapshot.fingerprint);
+            list.push(snapshot);
+          }
+        }
+        return list.sort((a, b) => b.savedAtMs - a.savedAtMs);
+      }
+    }
+  } catch {
+    // fall through to legacy migration
+  }
+  const legacy = loadLegacySavedAnalysis();
+  if (legacy) {
+    persistSavedAnalyses([legacy]);
+    try {
+      localStorage.removeItem(SAVED_ANALYSIS_KEY);
+    } catch {
+      // storage unavailable; migration will retry next load
+    }
+    return [legacy];
+  }
+  return [];
+}
+
+export function loadSavedAnalysis(): SavedAnalysisSnapshot | null {
+  return loadSavedAnalyses()[0] ?? null;
+}
+
+export function upsertSavedAnalysis(snapshot: SavedAnalysisSnapshot): SavedAnalysisSnapshot[] {
+  const rest = loadSavedAnalyses().filter((s) => s.fingerprint !== snapshot.fingerprint);
+  return persistSavedAnalyses([snapshot, ...rest]);
+}
+
+export function deleteSavedAnalysisByFingerprint(fingerprint: string): SavedAnalysisSnapshot[] {
+  return persistSavedAnalyses(loadSavedAnalyses().filter((s) => s.fingerprint !== fingerprint));
+}
+
+export function deleteSavedAnalysesStorage(): void {
+  try {
+    localStorage.removeItem(SAVED_ANALYSES_KEY);
     localStorage.removeItem(SAVED_ANALYSIS_KEY);
   } catch {
     // storage unavailable; nothing to delete

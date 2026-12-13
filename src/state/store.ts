@@ -19,12 +19,14 @@ import {
 } from "../ingestion/videoLengths";
 import type { WatchEvent } from "../ingestion/model";
 import {
-  deleteSavedAnalysisStorage,
+  deleteSavedAnalysesStorage,
+  deleteSavedAnalysisByFingerprint,
   fingerprintEvents,
-  loadSavedAnalysis,
-  saveSavedAnalysis,
+  loadSavedAnalyses,
   toSavedAnalysisInfo,
+  upsertSavedAnalysis,
   type SavedAnalysisInfo,
+  type SavedAnalysisSnapshot,
 } from "./savedAnalysis";
 import { computeOverview } from "../analysis/aggregates";
 
@@ -113,7 +115,15 @@ export const useHistoryStore = defineStore("history", () => {
   const parseWarnings = ref<string[]>([]);
   const sourceLabel = ref<string>("");
   const isDemo = ref(false);
-  const savedAnalysisInfo = ref<SavedAnalysisInfo | null>(toSavedAnalysisInfo(loadSavedAnalysis()));
+  const savedAnalysesInfo = ref<SavedAnalysisInfo[]>(
+    loadSavedAnalyses().map((snapshot) => ({
+      savedAtMs: snapshot.savedAtMs,
+      fingerprint: snapshot.fingerprint,
+      sourceLabel: snapshot.sourceLabel,
+      eventCount: snapshot.events.length,
+    })),
+  );
+  const savedAnalysisInfo = ref<SavedAnalysisInfo | null>(savedAnalysesInfo.value[0] ?? null);
   const importMatchesSaved = ref(false);
 
   const username = ref(readPref(PREF_KEYS.username) ?? "");
@@ -180,12 +190,25 @@ export const useHistoryStore = defineStore("history", () => {
     writePref(PREF_KEYS.lengthProvider, value);
   }
 
+  function syncSavedInfos(list: SavedAnalysisSnapshot[]): void {
+    savedAnalysesInfo.value = list.map((snapshot) => ({
+      savedAtMs: snapshot.savedAtMs,
+      fingerprint: snapshot.fingerprint,
+      sourceLabel: snapshot.sourceLabel,
+      eventCount: snapshot.events.length,
+    }));
+    savedAnalysisInfo.value = savedAnalysesInfo.value[0] ?? null;
+  }
+
   function mergeKnownLengths(
     videoIds: string[],
     fileLengths: Record<string, number>,
   ): Record<string, number> {
     const cache = loadLengthCache();
-    const saved = loadSavedAnalysis();
+    const savedLengths: Record<string, number> = {};
+    for (const snapshot of [...loadSavedAnalyses()].reverse()) {
+      Object.assign(savedLengths, snapshot.lengths);
+    }
     const merged: Record<string, number> = {};
     for (const id of videoIds) {
       const fromFile = fileLengths[id];
@@ -193,7 +216,7 @@ export const useHistoryStore = defineStore("history", () => {
         merged[id] = fromFile;
       }
       if (cache[id] !== undefined) merged[id] = cache[id];
-      if (saved?.lengths[id] !== undefined) merged[id] = saved.lengths[id];
+      if (savedLengths[id] !== undefined) merged[id] = savedLengths[id];
     }
     saveLengthCache({ ...cache, ...merged });
     const resolvedUnknown = Object.keys(merged).filter((id) => id in unknownLengths.value);
@@ -216,15 +239,17 @@ export const useHistoryStore = defineStore("history", () => {
       events: events.value,
       lengths: { ...lengths.value },
     };
-    if (!saveSavedAnalysis(snapshot)) return false;
-    savedAnalysisInfo.value = toSavedAnalysisInfo(snapshot);
+    const saved = upsertSavedAnalysis(snapshot);
+    if (!saved.some((s) => s.fingerprint === snapshot.fingerprint)) return false;
+    syncSavedInfos(saved);
     return true;
   }
 
-  function restoreSavedAnalysis(): boolean {
-    const snapshot = loadSavedAnalysis();
+  function restoreSavedAnalysis(fingerprint?: string): boolean {
+    const list = loadSavedAnalyses();
+    const snapshot = fingerprint ? list.find((s) => s.fingerprint === fingerprint) : list[0];
     if (!snapshot) {
-      savedAnalysisInfo.value = null;
+      syncSavedInfos(list);
       return false;
     }
     const ids = [...new Set(snapshot.events.map((e) => e.videoId))];
@@ -236,6 +261,7 @@ export const useHistoryStore = defineStore("history", () => {
     parseWarnings.value = ["Restored saved analysis from this device."];
     errorMessage.value = null;
     importMatchesSaved.value = true;
+    syncSavedInfos(list);
     savedAnalysisInfo.value = toSavedAnalysisInfo(snapshot);
     lengthStatus.value = "idle";
     lengthErrors.value = [];
@@ -244,8 +270,14 @@ export const useHistoryStore = defineStore("history", () => {
     return true;
   }
 
+  function deleteSavedAnalysis(fingerprint: string): void {
+    syncSavedInfos(deleteSavedAnalysisByFingerprint(fingerprint));
+    importMatchesSaved.value = false;
+  }
+
   function clearSavedAnalysis(): void {
-    deleteSavedAnalysisStorage();
+    deleteSavedAnalysesStorage();
+    savedAnalysesInfo.value = [];
     savedAnalysisInfo.value = null;
     importMatchesSaved.value = false;
   }
@@ -297,8 +329,10 @@ export const useHistoryStore = defineStore("history", () => {
       sourceLabel.value = inputs.map((i) => i.name).join(", ");
       isDemo.value = false;
       const videoIds = [...new Set(result.events.map((e) => e.videoId))];
-      importMatchesSaved.value =
-        loadSavedAnalysis()?.fingerprint === fingerprintEvents(result.events);
+      const importedFingerprint = fingerprintEvents(result.events);
+      importMatchesSaved.value = loadSavedAnalyses().some(
+        (s) => s.fingerprint === importedFingerprint,
+      );
       lengths.value = mergeKnownLengths(videoIds, result.lengths ?? {});
       lengthStatus.value = "idle";
       lengthErrors.value = [];
@@ -454,6 +488,7 @@ export const useHistoryStore = defineStore("history", () => {
     sourceLabel,
     isDemo,
     savedAnalysisInfo,
+    savedAnalysesInfo,
     importMatchesSaved,
     username,
     rememberUsername,
@@ -482,6 +517,7 @@ export const useHistoryStore = defineStore("history", () => {
     importViaNativeDialog,
     loadDemo,
     restoreSavedAnalysis,
+    deleteSavedAnalysis,
     clearSavedAnalysis,
     clearAll,
     fetchLengths,
