@@ -3,10 +3,19 @@
 > Purpose: a reusable workflow system to copy into **any** project so an AI
 > agent works the same way everywhere: a fixed initialization sequence, three
 > commands (`-push`, `-release`, `-refactor`), a validation gate, and a
-> README+CHANGELOG mandate on every PR.
+> README+CHANGELOG mandate on every PR. Includes mandatory todo tracking for
+> multi-step tasks and sub-agent delegation for genuinely parallel work (§9).
 >
 > **Reference project:** Lexinc (`C:\Projects\Lexinc`). Treat it as the source
 > of truth for §1 — copy/adapt its files from there; do not edit Lexinc itself.
+>
+> **Additional reference project:** Youtube Watch History Visualizer —
+> https://github.com/rmofq/Youtube-Watch-History-Visualizer (local
+> `C:\Projects\Youtube Watch History Visualizer`). Same Vue 3 + TypeScript +
+> Tauri + GitHub Pages stack; secondary read-only reference for stack-specific
+> patterns Lexinc does not cover the same way (e.g. `scripts/fetch-yt-dlp.ps1`,
+> `.github/workflows/release-tauri.yml`, `VITE_BASE` handling) — never an
+> override for Lexinc governance files, and never modified either.
 >
 > **How to adopt:** copy this file into the new project (root or `docs/`), then
 > copy/adapt the reference files listed in §1 from the reference project and fill
@@ -64,7 +73,9 @@ exists — it now does).
 
 **Also bring from the target project itself:** manifests + lockfile, build/tool
 configs, all source + assets, and its own CI workflows — §1 only seeds the
-workflow/governance layer; the code comes from the target repo.
+workflow/governance layer; the code comes from the target repo. Before copying,
+inspect matching files already present in the target workspace: preserve
+project-specific content that is already there and merge rather than overwrite.
 
 ---
 
@@ -107,6 +118,21 @@ Hard rules (do not violate):
 - Use the project's pinned runtime for validation (Node 24 LTS in CI; see §6).
 - Check the host shell first (Windows PowerShell 5.1: no `&&`; plain `curl`
   may alias to Invoke-WebRequest — use `curl.exe`).
+- Track multi-step work (3+ steps) with the todo tool: create the list before
+  starting, exactly one item in progress, update in real time, and clear it
+  (every item completed or cancelled) at the end — never stale items (§9).
+- Run the reference-project governance consistency check at session start
+  (default reference: Lexinc): compare the shared md set (AGENTS.md,
+  CONTRIBUTING.md, shared docs/*.md) for structural and rule gaps; treat the
+  most recently modified copy only as a candidate source (verify by role +
+  content diff — the reference project is not an authority over this project's
+  project-specific facts); sync only broader project-agnostic rules into the
+  copy missing them; never copy project-specific content (module names, paths,
+  stack specifics, ports, version pins); report unclear cases instead of
+  copying.
+- Sub-agent delegation only for genuinely independent, separately verifiable
+  parallel tasks with disjoint file ownership (§9); Agent Manager worktrees
+  only on explicit user request.
 ```
 
 ---
@@ -322,6 +348,40 @@ the standing rule for all future work.
 5. Sanity: typecheck + tests pass; run dev and confirm the app loads.
 6. Await the user's task; ship via `-push` / `-release` / `-refactor` (§3),
    always with README + CHANGELOG assessment.
+
+---
+
+## 9. Task tracking & sub-agent delegation
+
+**Todo tracking (mandatory):** before any task with 3+ distinct steps, create a
+todo list (`todowrite`); exactly one item `in_progress` at a time; update in real
+time — never batch completions, never mark an item complete before its work
+(including verification) is done; add newly discovered steps immediately; clear
+the list at the end (every item `completed` or `cancelled` — never leave stale
+`pending`/`in_progress` items). Single trivial steps need no list. This rule
+belongs in every project's `AGENTS.md` and in the global Kilo `AGENTS.md`.
+
+**Sub-agent delegation:** delegate only when the work splits into genuinely
+independent, separately verifiable tracks with disjoint file ownership; freeze
+shared contracts before fan-out; keep shared/high-traffic files single-owned.
+Never delegate routine or sequential work. Mechanisms: Task-tool sub-agents
+(`explore` for read-only research, `general` for multi-step execution, custom
+`.kilo/agent/*.md` profiles) by default; Agent Manager worktrees only on
+explicit user request. Every brief is self-contained (goal, owned files, frozen
+contracts, verification steps); launch concurrently and do not poll; the
+orchestrator integrates results and tracks each delegated track as a todo until
+integrated.
+
+**Copies stay in sync:** maintained skill copies live in `C:\Projects\skill-*.md`
+with installed copies under `~/.config/kilo/skill/*/SKILL.md` — edit both
+together (the `C:\Projects` copies carry the NOTE pointer and are canonical).
+This handoff likewise exists canonically at `C:\Projects\AI_WORKFLOW_HANDOFF.md`
+plus an adapted copy in each adopted project — apply generic workflow changes
+to both, preserving per-project sections (§§5–6 and adoption notes).
+Canonical copies are authoritative during maintenance; installed/mirror
+copies are derived — diff and report discrepancies, never auto-promote by
+timestamp (see the `sync-skills` skill's authority model; the private mirror
+repo is its portability snapshot).
 
 ---
 
