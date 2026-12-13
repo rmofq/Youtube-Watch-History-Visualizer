@@ -27,13 +27,13 @@ Real files as scaffolded. See `docs/ARCHITECTURE.md` for the layer rationale and
 
 ### State / composition root — `src/state/store.ts`, `src/App.vue`, `src/main.ts`
 
-- `store.ts` — Pinia composition root: holds events, length map + on-device cache, parse status/warnings, display-name/API-key/proxy/last-directory preferences (localStorage only when the user opts in, except last-directory/proxy which are device prefs), import actions, and length-fetch orchestration (provider selection: yt-dlp in Tauri, else BYO-key Data API). Wiring only — statistics stay in analysis.
+- `store.ts` — Pinia composition root: holds events, length map + on-device cache, parse status/warnings, display-name/API-key/proxy/last-directory preferences (localStorage only when the user opts in, except last-directory/proxy which are device prefs), import actions, and length-fetch orchestration (provider selection: BYO-key Data API whenever a key is set, else yt-dlp fallback in Tauri). Wiring only — statistics stay in analysis.
 - `App.vue` — thin shell: header (brand, display-name field), import-vs-data layout, Summary/Detailed view switch, global drag-and-drop import, footer privacy note.
 - `main.ts` — bootstrap (Pinia + root component + global styles).
 
 ### Desktop shell — `src-tauri/`
 
-- `src/lib.rs` — Tauri commands: `read_takeout_file` (returns base64 + directory/file name for last-directory memory), `fetch_lengths_ytdlp` (sequential 50-URL yt-dlp batches, per-batch timeouts with kill, recursive bisection on timeout/empty results, rate-limit backoff with cancellable sleeps, optional `--proxy` passthrough, progress via IPC channel), `cancel_ytdlp_lengths`.
+- `src/lib.rs` — Tauri commands: `read_takeout_file` (returns base64 + directory/file name for last-directory memory), `fetch_lengths_ytdlp` (fallback only: `CREATE_NO_WINDOW` + `PYTHONUNBUFFERED` so no blank console window and lines stream live, sequential 50-URL batches, per-batch timeouts with kill, recursive bisection on timeout/empty results, rate-limit backoff with cancellable sleeps, optional `--proxy` passthrough, per-video progress via IPC channel), `cancel_ytdlp_lengths`.
 - `tauri.conf.json`, `Cargo.toml`, `capabilities/default.json`, `icons/` — shell config copied/adapted from Lexinc; version must stay in sync with `package.json`.
 - `binaries/` — yt-dlp sidecar placeholder only; the binary itself is git-ignored and fetched pinned + checksum-verified (`scripts/fetch-yt-dlp.ps1` locally, release workflow in CI).
 

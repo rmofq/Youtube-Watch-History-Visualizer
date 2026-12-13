@@ -24,8 +24,8 @@ export function resolveLengthProvider(
 ): ResolvedLengthProvider | null {
   if (preference === "dataApi") return context.hasApiKey ? "dataApi" : null;
   if (preference === "ytdlp") return context.isTauri ? "ytdlp" : null;
-  if (context.isTauri) return "ytdlp";
-  return context.hasApiKey ? "dataApi" : null;
+  if (context.hasApiKey) return "dataApi";
+  return context.isTauri ? "ytdlp" : null;
 }
 
 export function parseIso8601DurationSeconds(value: string): number | null {
@@ -130,7 +130,7 @@ export async function fetchLengthsViaDataApi(
             halted = true;
             quotaExceeded = quotaBody;
             const message = quotaBody
-              ? "YouTube API quota exceeded for today. Fetching stopped; lengths fetched so far were kept. Try again tomorrow or use yt-dlp in the desktop app."
+              ? "YouTube API daily quota exceeded — fetched lengths were saved. Try again tomorrow, or use yt-dlp in the desktop exe."
               : `YouTube API HTTP ${response.status}: ${body.slice(0, 200)}`;
             if (!errors.includes(message)) errors.push(message);
             return;

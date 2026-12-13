@@ -4,10 +4,18 @@ import { storeToRefs } from "pinia";
 import { useHistoryStore } from "../state/store";
 import type { InputFile } from "../ingestion/takeout";
 import { formatCount, formatDateTimePH } from "../visualization/format";
+import ProgressBar from "./ProgressBar.vue";
 
 const store = useHistoryStore();
-const { status, errorMessage, parseSkipped, parseWarnings, tauriRuntime, savedAnalysisInfo } =
-  storeToRefs(store);
+const {
+  status,
+  importProgress,
+  errorMessage,
+  parseSkipped,
+  parseWarnings,
+  tauriRuntime,
+  savedAnalysisInfo,
+} = storeToRefs(store);
 const fileInput = ref<HTMLInputElement | null>(null);
 const dragging = ref(false);
 
@@ -42,38 +50,22 @@ async function onDrop(event: DragEvent): Promise<void> {
   <section class="card import-panel">
     <h2>Load your Google Takeout</h2>
     <p class="muted">
-      Drop a Takeout <strong>.zip</strong> (including <code>watch-history.json</code>), a raw
-      <code>watch-history.json</code>, a <code>watch-history.html</code> file, or a backup
-      <code>.csv</code> exported from this app. Multiple split Takeout zips can be dropped together.
-      Search history is ignored. Everything is parsed locally in this app — nothing is uploaded.
-      After a successful import, the analyzed data (including fetched video lengths) is saved only
-      on this device so it can be restored later without re-importing or using API quota again; use
-      “Delete saved analysis” to remove it.
+      Drop a Takeout <strong>.zip</strong>, <code>watch-history.json</code>/<code>.html</code>, or a
+      backup <code>.csv</code> from this app. Split zips welcome; search history is ignored. Parsed
+      locally — nothing is uploaded. Imports auto-save on this device for instant restore; “Delete
+      saved analysis” removes them.
     </p>
 
-    <div
-      v-if="savedAnalysisInfo"
-      class="saved-box"
-    >
-      <strong>Saved analysis found on this device</strong>
+    <div v-if="savedAnalysisInfo" class="saved-box">
+      <strong>Saved analysis on this device</strong>
       <p class="muted">
-        {{ formatCount(savedAnalysisInfo.eventCount) }} watches saved
-        {{ formatDateTimePH(savedAnalysisInfo.savedAtMs) }} (Philippine Time). Restoring it shows
-        your previous visualization instantly — no file import needed, and already-fetched video
-        lengths are reused without using API quota again.
+        {{ formatCount(savedAnalysisInfo.eventCount) }} watches,
+        {{ formatDateTimePH(savedAnalysisInfo.savedAtMs) }} (Philippine Time). Restoring needs no
+        import and reuses fetched lengths — no quota spent.
       </p>
       <div class="actions saved-actions">
-        <button
-          type="button"
-          @click="store.restoreSavedAnalysis"
-        >
-          Restore saved visualization
-        </button>
-        <button
-          type="button"
-          class="ghost"
-          @click="store.clearSavedAnalysis"
-        >
+        <button type="button" @click="store.restoreSavedAnalysis">Restore saved</button>
+        <button type="button" class="ghost" @click="store.clearSavedAnalysis">
           Delete saved analysis
         </button>
       </div>
@@ -90,19 +82,12 @@ async function onDrop(event: DragEvent): Promise<void> {
       @dragleave="dragging = false"
       @drop="onDrop"
     >
-      <div class="dropzone-title">
-        Drag &amp; drop your Takeout zip here
-      </div>
-      <div class="muted">
-        or click to browse files
-      </div>
+      <div class="dropzone-title">Drag &amp; drop your Takeout zip here</div>
+      <div class="muted">or click to browse files</div>
       <ol class="muted steps">
-        <li>
-          In Google Takeout, select YouTube / history and export as JSON (per month files are fine —
-          drop the zip).
-        </li>
-        <li>Rewatches are kept: the same video watched again counts again.</li>
-        <li>Days, months, and years are bucketed in Philippine Time (Asia/Manila).</li>
+        <li>Takeout → YouTube/history, export JSON (drop the zip).</li>
+        <li>Rewatches count — each watch counts again.</li>
+        <li>Days/months/years use Philippine Time (Asia/Manila).</li>
       </ol>
     </div>
 
@@ -113,15 +98,10 @@ async function onDrop(event: DragEvent): Promise<void> {
       accept=".zip,.json,.html,.htm,.csv,application/zip,application/json,text/html,text/csv"
       hidden
       @change="onFilesSelected"
-    >
+    />
 
     <div class="actions">
-      <button
-        type="button"
-        @click="openPicker"
-      >
-        Choose file…
-      </button>
+      <button type="button" @click="openPicker">Choose file…</button>
       <button
         v-if="tauriRuntime"
         type="button"
@@ -130,45 +110,21 @@ async function onDrop(event: DragEvent): Promise<void> {
       >
         Choose in desktop dialog…
       </button>
-      <button
-        type="button"
-        class="ghost"
-        @click="store.loadDemo"
-      >
-        Try synthetic demo data
-      </button>
+      <button type="button" class="ghost" @click="store.loadDemo">Try demo data</button>
     </div>
 
-    <p
-      v-if="status === 'loading'"
-      class="muted"
-    >
-      Reading your file locally…
-    </p>
-    <div
-      v-if="errorMessage"
-      class="error-box"
-      role="alert"
-    >
+    <ProgressBar
+      v-if="status === 'loading' && importProgress"
+      :percent="importProgress.percent"
+      :label="importProgress.label"
+    />
+    <p v-else-if="status === 'loading'" class="muted">Reading your file…</p>
+    <div v-if="errorMessage" class="error-box" role="alert">
       {{ errorMessage }}
     </div>
-    <div
-      v-if="parseWarnings.length > 0"
-      class="warnings"
-    >
-      <p
-        v-for="warning in parseWarnings"
-        :key="warning"
-        class="muted"
-      >
-        ⚠ {{ warning }}
-      </p>
-      <p
-        v-if="parseSkipped > 0"
-        class="muted"
-      >
-        Skipped {{ parseSkipped }} unparsable record(s).
-      </p>
+    <div v-if="parseWarnings.length > 0" class="warnings">
+      <p v-for="warning in parseWarnings" :key="warning" class="muted">⚠ {{ warning }}</p>
+      <p v-if="parseSkipped > 0" class="muted">Skipped {{ parseSkipped }} unparsable record(s).</p>
     </div>
   </section>
 </template>

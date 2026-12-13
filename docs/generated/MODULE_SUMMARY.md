@@ -1,7 +1,7 @@
 <!-- GENERATED FILE — DO NOT EDIT MANUALLY. Regenerate with: npx tsx scripts/generate-agent-context.ts -->
 # Module Summary
 
-Generated: 2026-12-12T13:16:49.895Z
+Generated: 2026-12-13T12:21:33.652Z
 Source: scripts/generate-agent-context.ts
 
 Summary of module and directory structures with ownership boundaries.
@@ -15,10 +15,11 @@ Summary of module and directory structures with ownership boundaries.
 ## App root UI (1 files)
 - src/App.vue — Root layout / app shell
 
-## Components (4 files)
+## Components (5 files)
 - src/components/DetailedView.vue — UI component
 - src/components/ImportPanel.vue — UI component
 - src/components/LengthSettings.vue — UI component
+- src/components/ProgressBar.vue — UI component
 - src/components/SummaryView.vue — UI component
 
 ## Root / config (7 files)

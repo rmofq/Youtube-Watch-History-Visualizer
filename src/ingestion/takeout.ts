@@ -13,7 +13,51 @@ export interface InputFile {
   name: string;
 }
 
+export type ParsePhase = "reading" | "extracting" | "parsing" | "done";
+
+export interface ParseProgress {
+  fileIndex: number;
+  fileCount: number;
+  fileName: string;
+  phase: ParsePhase;
+  fraction: number;
+}
+
+export type ParseProgressCallback = (progress: ParseProgress) => void;
+
+type FileProgressCallback = (phase: ParsePhase, fraction: number) => void;
+
 const MAX_ENTRY_BYTES = 512 * 1024 * 1024;
+const READ_PHASE_END = 0.7;
+
+function yieldToUi(): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, 0));
+}
+
+async function readBlobText(blob: Blob, onFraction: (fraction: number) => void): Promise<string> {
+  const streamFn = (blob as Blob & { stream?: () => ReadableStream<Uint8Array> }).stream;
+  if (typeof streamFn === "function") {
+    const reader = streamFn.call(blob).getReader();
+    const decoder = new TextDecoder();
+    let text = "";
+    let bytesDone = 0;
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      if (value) {
+        bytesDone += value.byteLength;
+        text += decoder.decode(value, { stream: true });
+        if (blob.size > 0) onFraction(Math.min(1, bytesDone / blob.size));
+      }
+    }
+    text += decoder.decode();
+    onFraction(1);
+    return text;
+  }
+  const text = await blob.text();
+  onFraction(1);
+  return text;
+}
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -215,6 +259,7 @@ async function blobStartsWithZipMagic(blob: Blob): Promise<boolean> {
 
 async function readZipEntryText(
   blob: Blob,
+  onFraction?: (fraction: number) => void,
 ): Promise<{ text: string; kind: "json" | "html" | "csv" }> {
   const reader = new ZipReader(new BlobReader(blob));
   try {
@@ -234,34 +279,73 @@ async function readZipEntryText(
       throw new Error("The watch history entry is larger than the supported 512 MB limit.");
     }
     const kind = jsonEntry ? "json" : htmlEntry ? "html" : "csv";
-    return { text: await entry.getData(new TextWriter()), kind };
+    const text = await entry.getData(new TextWriter(), {
+      onprogress: (index, max) => {
+        if (max > 0) onFraction?.(Math.min(1, index / max));
+      },
+    });
+    return { text, kind };
   } finally {
     await reader.close();
   }
 }
 
-export async function parseInputFile(input: InputFile): Promise<ParseResult> {
+export async function parseInputFile(
+  input: InputFile,
+  onProgress?: FileProgressCallback,
+): Promise<ParseResult> {
+  const emit = (phase: ParsePhase, fraction: number): void => onProgress?.(phase, fraction);
+  emit("reading", 0);
   const lowerName = input.name.toLowerCase();
   const isZip = lowerName.endsWith(".zip") || (await blobStartsWithZipMagic(input.blob));
+  let result: ParseResult;
   if (isZip) {
-    const { text, kind } = await readZipEntryText(input.blob);
-    if (kind === "csv") return parseWatchHistoryCsv(text);
-    return kind === "html" ? parseWatchHistoryHtml(text) : parseWatchHistoryJson(text);
+    emit("extracting", 0);
+    const { text, kind } = await readZipEntryText(input.blob, (fraction) =>
+      emit("extracting", READ_PHASE_END * fraction),
+    );
+    emit("parsing", READ_PHASE_END);
+    await yieldToUi();
+    result =
+      kind === "csv"
+        ? parseWatchHistoryCsv(text)
+        : kind === "html"
+          ? parseWatchHistoryHtml(text)
+          : parseWatchHistoryJson(text);
+  } else {
+    const text = await readBlobText(input.blob, (fraction) =>
+      emit("reading", READ_PHASE_END * fraction),
+    );
+    emit("parsing", READ_PHASE_END);
+    await yieldToUi();
+    if (lowerName.endsWith(".html") || lowerName.endsWith(".htm")) {
+      result = parseWatchHistoryHtml(text);
+    } else if (lowerName.endsWith(".csv")) {
+      result = parseWatchHistoryCsv(text);
+    } else {
+      result = parseWatchHistoryJson(text);
+    }
   }
-  const text = await input.blob.text();
-  if (lowerName.endsWith(".html") || lowerName.endsWith(".htm")) {
-    return parseWatchHistoryHtml(text);
-  }
-  if (lowerName.endsWith(".csv")) {
-    return parseWatchHistoryCsv(text);
-  }
-  return parseWatchHistoryJson(text);
+  emit("done", 1);
+  return result;
 }
 
-export async function parseInputFiles(inputs: InputFile[]): Promise<ParseResult> {
+export async function parseInputFiles(
+  inputs: InputFile[],
+  onProgress?: ParseProgressCallback,
+): Promise<ParseResult> {
   const all: ParseResult = { events: [], skipped: 0, warnings: [], lengths: {} };
-  for (const input of inputs) {
-    const result = await parseInputFile(input);
+  for (let i = 0; i < inputs.length; i += 1) {
+    const input = inputs[i];
+    const result = await parseInputFile(input, (phase, fraction) =>
+      onProgress?.({
+        fileIndex: i,
+        fileCount: inputs.length,
+        fileName: input.name,
+        phase,
+        fraction,
+      }),
+    );
     all.events.push(...result.events);
     all.skipped += result.skipped;
     all.warnings.push(...result.warnings);

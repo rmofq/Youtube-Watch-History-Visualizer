@@ -4,6 +4,7 @@ import { storeToRefs } from "pinia";
 import { useHistoryStore } from "../state/store";
 import type { LengthProviderPreference } from "../ingestion/videoLengths";
 import { formatCount, formatDateTimePH, formatPercent } from "../visualization/format";
+import ProgressBar from "./ProgressBar.vue";
 
 const store = useHistoryStore();
 const {
@@ -33,16 +34,22 @@ const progressPercent = computed(() => {
 
 const showApiKeyField = computed(() => lengthProvider.value !== "ytdlp");
 const showProxyField = computed(() => tauriRuntime.value && lengthProvider.value !== "dataApi");
+const hasApiKey = computed(() => apiKey.value.trim().length > 0);
 const providerHint = computed(() => {
   if (lengthProvider.value === "dataApi") {
-    return "Lengths will be fetched with the YouTube Data API using your key below — this works in both the web version and the desktop exe.";
+    return hasApiKey.value
+      ? "Fastest & most reliable: 50 videos per request — thousands in seconds."
+      : "Add your free key below: 50 videos per request — thousands in seconds.";
   }
   if (lengthProvider.value === "ytdlp") {
-    return "Desktop exe: lengths are fetched automatically with the bundled yt-dlp — no setup needed.";
+    return "Slow fallback: yt-dlp loads each watch page separately (minutes–hours, rate-limit prone). The Data API is far faster.";
+  }
+  if (hasApiKey.value) {
+    return "Using your API key — fastest & most reliable (50 videos per request).";
   }
   return tauriRuntime.value
-    ? "Desktop exe (automatic): lengths are fetched with the bundled yt-dlp — no setup needed. Choose the Data API option below if you prefer your own key."
-    : "Web version: add a YouTube Data API key below to fetch lengths (batched, free quota is plenty for personal use).";
+    ? "No API key yet — using built-in yt-dlp (slow: one page load per video). Add a free key below for 50-per-request fetching."
+    : "Add a free API key below: 50 videos per request — thousands in seconds.";
 });
 
 function onApiKeyInput(event: Event): void {
@@ -63,43 +70,24 @@ function onLengthProviderChange(event: Event): void {
 </script>
 
 <template>
-  <details
-    class="card length-settings"
-    open
-  >
+  <details class="card length-settings" open>
     <summary>Video lengths</summary>
     <p class="muted">
-      Lengths are the full length of each video, fetched once per distinct video. Playback speed is
-      not accounted for, and lists are labeled “video length”, never watch time. Rewatched videos
-      count their length every time. Coverage:
+      Full video lengths (never watch time), fetched once per distinct video; rewatches count each
+      time. Coverage:
       <strong>{{ formatPercent(overview.lengthCoverage) }}</strong> of
-      {{ formatCount(overview.totalWatches) }} watches have a known length.
-      {{ lengthCacheCount }} lengths cached on this device. Lengths are saved by video ID, so any
-      other imported file containing the same video reuses the local copy instead of asking the
-      provider again. The web version and desktop exe keep separate on-device caches; export a
-      backup CSV to carry known lengths between them. Videos YouTube reports as unavailable
-      (deleted, private, or live) are remembered as “unknown” on this device and skipped on future
-      fetches/imports, so dead IDs don't spend API quota again — use Retry unknown below to re-check
-      them manually.
+      {{ formatCount(overview.totalWatches) }} watches. {{ lengthCacheCount }} lengths cached on
+      this device — re-imports reuse them, no quota spent. Unavailable videos are remembered as
+      “unknown” and skipped; <strong>Retry</strong> re-checks them. Web/exe caches are separate —
+      use a backup CSV to move lengths between them.
     </p>
-    <p
-      v-if="importMatchesSaved"
-      class="muted"
-    >
-      ✓ Same data as your saved analysis — known lengths were reused from this device, without using
-      API quota for them.
+    <p v-if="importMatchesSaved" class="muted">
+      ✓ Same data as saved — lengths reused, no quota used.
     </p>
-    <p
-      v-if="savedAnalysisInfo"
-      class="muted"
-    >
-      Saved analysis on this device: {{ formatCount(savedAnalysisInfo.eventCount) }} watches, saved
+    <p v-if="savedAnalysisInfo" class="muted">
+      Saved: {{ formatCount(savedAnalysisInfo.eventCount) }} watches,
       {{ formatDateTimePH(savedAnalysisInfo.savedAtMs) }}.
-      <button
-        type="button"
-        class="ghost"
-        @click="store.clearSavedAnalysis"
-      >
+      <button type="button" class="ghost" @click="store.clearSavedAnalysis">
         Delete saved analysis
       </button>
     </p>
@@ -110,13 +98,13 @@ function onLengthProviderChange(event: Event): void {
         :disabled="lengthStatus === 'fetching' || missingCount <= 0"
         @click="store.fetchLengths()"
       >
-        Fetch missing video lengths ({{ formatCount(Math.max(0, missingCount)) }})
+        Fetch missing lengths ({{ formatCount(Math.max(0, missingCount)) }})
       </button>
       <button
         v-if="unknownCount > 0"
         type="button"
         class="secondary"
-        title="Re-check the videos previously reported as unavailable (deleted, private, or live). This uses the provider again for those IDs only."
+        title="Re-check unavailable videos (deleted/private/live). Uses the provider for these IDs only."
         :disabled="lengthStatus === 'fetching'"
         @click="store.fetchLengths({ retryUnknown: true })"
       >
@@ -135,94 +123,61 @@ function onLengthProviderChange(event: Event): void {
       </span>
     </div>
 
-    <div
+    <ProgressBar
       v-if="lengthProgress && lengthStatus === 'fetching'"
-      class="progress-wrap"
-    >
-      <div
-        class="progress-bar"
-        :style="{ width: `${progressPercent}%` }"
-      />
-    </div>
-    <p
-      v-if="lengthProgress"
-      class="muted"
-    >
+      :percent="progressPercent"
+      label="Fetching lengths…"
+    />
+    <p v-if="lengthProgress" class="muted">
       {{ formatCount(lengthProgress.done) }} / {{ formatCount(lengthProgress.total) }} distinct
       videos checked · {{ formatCount(lengthProgress.found) }} lengths found
     </p>
 
-    <div
-      v-if="lengthErrors.length > 0"
-      class="error-box"
-    >
-      <p
-        v-for="error in lengthErrors"
-        :key="error"
-      >
+    <div v-if="lengthErrors.length > 0" class="error-box">
+      <p v-for="error in lengthErrors" :key="error">
         {{ error }}
       </p>
     </div>
 
     <div class="grid">
       <label class="field">
-        How should video lengths be fetched?
-        <select
-          :value="lengthProvider"
-          @change="onLengthProviderChange"
-        >
-          <option value="auto">Automatic — desktop exe: built-in yt-dlp; web: key below</option>
-          <option
-            value="ytdlp"
-            :disabled="!tauriRuntime"
-          >
-            Built-in yt-dlp — desktop exe only, no key needed
+        Length source
+        <select :value="lengthProvider" @change="onLengthProviderChange">
+          <option value="auto">Automatic (recommended) — API key if set, else yt-dlp (exe)</option>
+          <option value="dataApi">YouTube Data API — fastest &amp; most reliable (your key)</option>
+          <option value="ytdlp" :disabled="!tauriRuntime">
+            Built-in yt-dlp — slow fallback, no key (exe only)
           </option>
-          <option value="dataApi">YouTube Data API — your own key (web and desktop exe)</option>
         </select>
       </label>
-      <label
-        v-if="showApiKeyField"
-        class="field"
-      >
-        YouTube Data API key (optional)
+      <label v-if="showApiKeyField" class="field">
+        YouTube Data API key
         <input
           type="password"
           autocomplete="off"
-          placeholder="AIza… (your own key, stored only on this device if remembered)"
+          placeholder="AIza… (your own key)"
           :value="apiKey"
           @input="onApiKeyInput"
-        >
+        />
       </label>
-      <label
-        v-if="showApiKeyField"
-        class="remember"
-      >
-        <input
-          type="checkbox"
-          :checked="rememberApiKey"
-          @change="onRememberKeyChange"
-        >
-        Remember this key on this device
+      <label v-if="showApiKeyField" class="remember">
+        <input type="checkbox" :checked="rememberApiKey" @change="onRememberKeyChange" />
+        Remember on this device
       </label>
-      <label
-        v-if="showProxyField"
-        class="field"
-      >
-        Proxy for yt-dlp (optional, desktop only)
+      <label v-if="showProxyField" class="field">
+        yt-dlp proxy (optional)
         <input
           type="text"
           autocomplete="off"
-          placeholder="http://host:port or socks5://host:port — leave empty normally"
+          placeholder="http://host:port — leave empty normally"
           :value="proxy"
           @input="onProxyInput"
-        >
+        />
       </label>
     </div>
     <p class="muted small">
-      Only distinct video IDs are sent to the length provider (YouTube/yt-dlp); titles and the
-      Takeout file never leave this device except for those ID lookups. Timeouts, retries, and
-      throttling are handled automatically; a proxy is only used if you provide one.
+      Only distinct video IDs are sent for length lookups — never titles or your file. Proxy is used
+      only if you set one.
     </p>
   </details>
 </template>
@@ -241,19 +196,6 @@ function onLengthProviderChange(event: Event): void {
   gap: 12px;
   align-items: center;
   margin: 12px 0;
-}
-
-.progress-wrap {
-  height: 10px;
-  background: #1e293b;
-  border-radius: 999px;
-  overflow: hidden;
-}
-
-.progress-bar {
-  height: 100%;
-  background: var(--accent);
-  transition: width 0.2s;
 }
 
 .grid {

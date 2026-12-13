@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+### Added
+
+- Import progress bar: determinate reading/extraction progress plus a parsing stage across all dropped files (shown on the import screen and during re-imports)
+- YouTube Data API is now the default length source whenever a key is set — in the web version and the desktop exe alike (50 videos per request, thousands in seconds, versus yt-dlp's one page load per video). yt-dlp remains the exe's no-key fallback
+
+### Fixed
+
+- Desktop yt-dlp length fetches no longer pop up a blank console window (`CREATE_NO_WINDOW`), stream output unbuffered, and update the in-app progress bar as each length arrives instead of only after each 50-video batch
+
+### Changed
+
+- Shorter, plainer copy across the import panel, video-length settings, and footer
+
 ## v1.5.0 — 2026-12-12
 
 Feature-complete milestone release (version jumped from v1.1.0 by choice; no breaking changes or data-format changes — saved analyses, length/unknown caches, and backup CSVs carry over untouched).

@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { parseWatchHistoryHtml, parseWatchHistoryJson } from "./takeout";
+import {
+  parseInputFiles,
+  parseWatchHistoryHtml,
+  parseWatchHistoryJson,
+  type ParseProgress,
+} from "./takeout";
 import { extractVideoId, phParts } from "./model";
 
 describe("parseWatchHistoryJson", () => {
@@ -63,6 +68,41 @@ describe("parseWatchHistoryHtml", () => {
     const parts = phParts(result.events[0].watchedAtMs);
     expect(parts.dateKey).toBe("2026-12-12");
     expect(parts.hour).toBe(21);
+  });
+});
+
+describe("parseInputFiles progress", () => {
+  it("reports reading → parsing → done per file with monotonic overall progress", async () => {
+    const json = (id: string) =>
+      JSON.stringify([
+        {
+          title: "Watched A video",
+          titleUrl: `https://www.youtube.com/watch?v=${id}`,
+          time: "2026-01-01T02:00:00.000Z",
+        },
+      ]);
+    const progress: ParseProgress[] = [];
+    const result = await parseInputFiles(
+      [
+        { name: "watch-history.json", blob: new Blob([json("aaaaaaaaaaa")]) },
+        { name: "watch-history.json", blob: new Blob([json("bbbbbbbbbbb")]) },
+      ],
+      (entry) => progress.push(entry),
+    );
+    expect(result.events).toHaveLength(2);
+    const phases = progress.map((entry) => entry.phase);
+    expect(phases).toContain("reading");
+    expect(phases).toContain("parsing");
+    expect(phases).toContain("done");
+    const overall = progress.map((entry) => (entry.fileIndex + entry.fraction) / entry.fileCount);
+    for (let i = 1; i < overall.length; i += 1) {
+      expect(overall[i]).toBeGreaterThanOrEqual(overall[i - 1]);
+    }
+    expect(progress[progress.length - 1]).toMatchObject({
+      fileIndex: 1,
+      fraction: 1,
+      phase: "done",
+    });
   });
 });
 
