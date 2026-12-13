@@ -5,6 +5,14 @@ export type Granularity = "day" | "week" | "month" | "year" | "hour";
 
 export const UNKNOWN_CHANNEL = "Unknown channel";
 
+export const MAX_LENGTH_SECONDS = 100 * 3600;
+
+export type ProductGroup = "youtube" | "music";
+
+export function productGroupOf(event: WatchEvent): ProductGroup {
+  return /music/i.test(event.product ?? "") ? "music" : "youtube";
+}
+
 export interface BucketStat {
   key: string;
   watches: number;
@@ -18,6 +26,7 @@ export interface BucketStat {
 
 export interface ChannelStat {
   name: string;
+  url: string | null;
   watches: number;
   distinctVideos: number;
   knownLengthWatches: number;
@@ -30,6 +39,8 @@ export interface VideoStat {
   title: string;
   url: string;
   channelName: string | null;
+  channelUrl: string | null;
+  productGroup: ProductGroup;
   watches: number;
   lengthSeconds: number | null;
   firstWatchedAtMs: number;
@@ -55,6 +66,7 @@ export interface Overview {
   dateToMs: number | null;
   totalLengthSeconds: number;
   knownLengthWatches: number;
+  excludedLongLengthWatches: number;
   lengthCoverage: number;
   avgLengthSeconds: number | null;
   medianLengthSeconds: number | null;
@@ -69,6 +81,7 @@ export interface EventFilter {
   fromDateKey?: string | null;
   toDateKey?: string | null;
   channelQuery?: string | null;
+  productGroup?: ProductGroup | null;
   year?: number | null;
   monthKey?: string | null;
   dateKey?: string | null;
@@ -82,7 +95,8 @@ export function channelOf(event: WatchEvent): string {
 
 export function lengthOf(event: WatchEvent, lengths: LengthMap): number | null {
   const value = lengths[event.videoId];
-  return typeof value === "number" && Number.isFinite(value) && value > 0 ? value : null;
+  if (typeof value !== "number" || !Number.isFinite(value) || value <= 0) return null;
+  return value > MAX_LENGTH_SECONDS ? null : value;
 }
 
 export function filterEvents(events: readonly WatchEvent[], filter: EventFilter): WatchEvent[] {
@@ -96,6 +110,7 @@ export function filterEvents(events: readonly WatchEvent[], filter: EventFilter)
     if (filter.monthKey && parts.monthKey !== filter.monthKey) return false;
     if (filter.dateKey && parts.dateKey !== filter.dateKey) return false;
     if (query && !channelOf(event).toLowerCase().includes(query)) return false;
+    if (filter.productGroup && productGroupOf(event) !== filter.productGroup) return false;
     return true;
   });
 }
@@ -219,10 +234,11 @@ export function computeOverview(events: readonly WatchEvent[], lengths: LengthMa
   const channels = new Set<string>();
   let totalLengthSeconds = 0;
   let knownLengthWatches = 0;
+  let excludedLongLengthWatches = 0;
   const knownLengths: number[] = [];
   const channelAcc = new Map<
     string,
-    { watches: number; videos: Set<string>; known: number; length: number }
+    { watches: number; videos: Set<string>; known: number; length: number; url: string | null }
   >();
   const videoAcc = new Map<string, VideoStat>();
 
@@ -230,6 +246,10 @@ export function computeOverview(events: readonly WatchEvent[], lengths: LengthMa
     videoIds.add(event.videoId);
     const channelName = channelOf(event);
     channels.add(channelName);
+    const rawLength = lengths[event.videoId];
+    if (typeof rawLength === "number" && rawLength > MAX_LENGTH_SECONDS) {
+      excludedLongLengthWatches += 1;
+    }
     const length = lengthOf(event, lengths);
     if (length !== null) {
       totalLengthSeconds += length;
@@ -238,8 +258,17 @@ export function computeOverview(events: readonly WatchEvent[], lengths: LengthMa
     }
     let ch = channelAcc.get(channelName);
     if (!ch) {
-      ch = { watches: 0, videos: new Set(), known: 0, length: 0 };
+      ch = {
+        watches: 0,
+        videos: new Set(),
+        known: 0,
+        length: 0,
+        url: event.channelUrl && event.channelUrl.trim().length > 0 ? event.channelUrl : null,
+      };
       channelAcc.set(channelName, ch);
+    }
+    if (!ch.url && event.channelUrl && event.channelUrl.trim().length > 0) {
+      ch.url = event.channelUrl;
     }
     ch.watches += 1;
     ch.videos.add(event.videoId);
@@ -254,12 +283,15 @@ export function computeOverview(events: readonly WatchEvent[], lengths: LengthMa
         title: event.title,
         url: event.url,
         channelName: event.channelName,
+        channelUrl: event.channelUrl,
+        productGroup: productGroupOf(event),
         watches: 0,
         lengthSeconds: length,
         firstWatchedAtMs: event.watchedAtMs,
       };
       videoAcc.set(event.videoId, video);
     }
+    if (!video.channelUrl && event.channelUrl) video.channelUrl = event.channelUrl;
     video.watches += 1;
     if (video.lengthSeconds === null) video.lengthSeconds = length;
     video.firstWatchedAtMs = Math.min(video.firstWatchedAtMs, event.watchedAtMs);
@@ -267,6 +299,7 @@ export function computeOverview(events: readonly WatchEvent[], lengths: LengthMa
 
   const channelStats: ChannelStat[] = [...channelAcc.entries()].map(([name, acc]) => ({
     name,
+    url: acc.url,
     watches: acc.watches,
     distinctVideos: acc.videos.size,
     knownLengthWatches: acc.known,
@@ -316,6 +349,7 @@ export function computeOverview(events: readonly WatchEvent[], lengths: LengthMa
     dateToMs: events.length > 0 ? Math.max(...events.map((e) => e.watchedAtMs)) : null,
     totalLengthSeconds,
     knownLengthWatches,
+    excludedLongLengthWatches,
     lengthCoverage: events.length > 0 ? knownLengthWatches / events.length : 0,
     avgLengthSeconds: knownLengthWatches > 0 ? totalLengthSeconds / knownLengthWatches : null,
     medianLengthSeconds: median,

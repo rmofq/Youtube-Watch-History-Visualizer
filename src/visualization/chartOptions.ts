@@ -16,6 +16,15 @@ const baseTooltip = {
   axisPointer: { type: "shadow" as const },
 };
 
+function escapeHtml(value: string): string {
+  return value
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&#39;");
+}
+
 export function dualSeriesOption(
   buckets: BucketStat[],
   xLabels: string[],
@@ -158,14 +167,44 @@ export function hourWeekdayOption(matrix: number[][]): EChartsOption {
   };
 }
 
-export function horizontalBarOption(
-  items: { name: string; value: number }[],
-  valueLabel: string,
-): EChartsOption {
+export interface HorizontalBarItem {
+  name: string;
+  value: number;
+  url?: string | null;
+  thumb?: string | null;
+}
+
+export function horizontalBarOption(items: HorizontalBarItem[], valueLabel: string): EChartsOption {
   const sorted = [...items].reverse();
   return {
     color: ["#f43f5e"],
-    tooltip: { trigger: "axis", axisPointer: { type: "shadow" } },
+    tooltip: {
+      trigger: "axis",
+      axisPointer: { type: "shadow" },
+      formatter: (params: unknown) => {
+        const list = (Array.isArray(params) ? params : [params]) as {
+          name?: string;
+          value?: number;
+        }[];
+        const first = list[0];
+        const item = sorted.find((entry) => entry.name === first?.name);
+        const name = escapeHtml(first?.name ?? item?.name ?? "");
+        const lines: string[] = [];
+        if (item?.thumb) {
+          lines.push(
+            `<img src="${escapeHtml(item.thumb)}" alt="" style="display:block;width:160px;height:90px;object-fit:cover;border-radius:6px;margin-bottom:6px">`,
+          );
+        }
+        lines.push(`<strong>${name}</strong>`);
+        lines.push(`${escapeHtml(valueLabel)}: ${first?.value ?? item?.value ?? ""}`);
+        if (item?.url) {
+          lines.push(
+            `<a href="${escapeHtml(item.url)}" target="_blank" rel="noopener noreferrer" style="color:#fda4af">Open channel ↗</a>`,
+          );
+        }
+        return lines.join("<br/>");
+      },
+    },
     grid: { left: 12, right: 32, top: 16, bottom: 8, containLabel: true },
     xAxis: {
       type: "value",

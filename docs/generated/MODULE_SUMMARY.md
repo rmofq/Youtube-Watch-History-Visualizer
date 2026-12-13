@@ -1,7 +1,7 @@
 <!-- GENERATED FILE — DO NOT EDIT MANUALLY. Regenerate with: npx tsx scripts/generate-agent-context.ts -->
 # Module Summary
 
-Generated: 2026-12-13T12:21:33.652Z
+Generated: 2026-12-13T13:15:01.024Z
 Source: scripts/generate-agent-context.ts
 
 Summary of module and directory structures with ownership boundaries.
@@ -22,9 +22,10 @@ Summary of module and directory structures with ownership boundaries.
 - src/components/ProgressBar.vue — UI component
 - src/components/SummaryView.vue — UI component
 
-## Root / config (7 files)
+## Root / config (8 files)
 - eslint.config.js — Source file
 - src-tauri/target/debug/build/youtube-watch-history-visualizer/625a33d087b42a56/out/__global-api-script.js — Source file
+- src-tauri/target/debug/build/youtube-watch-history-visualizer/762b5ce4c904d3e3/out/__global-api-script.js — Source file
 - src-tauri/target/x86_64-pc-windows-msvc/release/build/youtube-watch-history-visualizer/5ecd7a62e8a9f8f8/out/__global-api-script.js — Source file
 - src-tauri/target/x86_64-pc-windows-msvc/release/build/youtube-watch-history-visualizer/5ecd7a62e8a9f8f8/out/tauri-codegen-assets/07f6ab8f873b804a53c2bd2c0b9ee73d8be256257d0333d5bc53f53141413147.js — Source file
 - src-tauri/target/x86_64-pc-windows-msvc/release/build/youtube-watch-history-visualizer/5ecd7a62e8a9f8f8/out/tauri-codegen-assets/af186a5c2a80c1e81e838a406e249675b6583eb0cbeb7af629947ace423d7c3c.js — Source file

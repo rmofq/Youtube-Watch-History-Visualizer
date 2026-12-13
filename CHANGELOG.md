@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+### Added
+
+- Summary is now four pages — Overview (with favorite channel, peak hour, and busiest year highlights), Top channels, Most rewatched, and Longest videos, each with ranked thumbnails — downloadable individually or all at once as PNGs
+- Channel names are clickable everywhere they are shown (Top channels, tables, day list, summary) when Takeout provided a channel URL; hovering a Top channels bar shows the channel's thumbnail and link, clicking the bar opens the channel
+- Detailed view can separate YouTube from YouTube Music (source filter chips with counts; Music watches are badged in lists/tables)
+
+### Fixed
+
+- Summary PNG exports no longer crop: capture now uses the card's explicit scroll dimensions with fonts/images awaited
+- Videos longer than 100 hours (e.g. multi-thousand-hour livestreams) are excluded from all length totals, coverage, averages, channel-by-length rankings, and longest lists; affected views show how many watches this excluded
+
 ## v1.6.0 — 2026-12-13
 
 ### Added

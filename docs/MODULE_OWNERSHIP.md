@@ -22,7 +22,7 @@ Real files as scaffolded. See `docs/ARCHITECTURE.md` for the layer rationale and
 - `format.ts` — display formatting: durations, counts, PH dates, `summaryTitle` (`"{name}'s Watch History"` with fallback).
 - `ImportPanel.vue` — dropzone/file-picker import surface (+ native dialog button in the exe, demo-data button).
 - `LengthSettings.vue` — length-fetch controls, API-key/proxy preferences, progress/coverage display.
-- `SummaryView.vue` — shareable summary card + PNG export (`html-to-image`); titles opt-in only.
+- `SummaryView.vue` — four-page shareable summary (Overview highlights, Top channels, Most rewatched, Longest videos) + per-page/all PNG export (`html-to-image`, explicit scroll dimensions); titles opt-in only.
 - `DetailedView.vue` — All/Year/Month/Day scopes, filters, KPI strip, charts, tables, day list, backup CSV export.
 
 ### State / composition root — `src/state/store.ts`, `src/App.vue`, `src/main.ts`
