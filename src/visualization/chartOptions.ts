@@ -1,5 +1,6 @@
 import type { EChartsOption } from "echarts";
 import type { BucketStat, ChannelStat, DurationBucket } from "../analysis/aggregates";
+import { channelHue, channelInitials, formatLengthSeconds } from "./format";
 
 export const CHART_COLORS = [
   "#f43f5e",
@@ -23,6 +24,11 @@ function escapeHtml(value: string): string {
     .replaceAll(">", "&gt;")
     .replaceAll('"', "&quot;")
     .replaceAll("'", "&#39;");
+}
+
+function monogramHtml(name: string): string {
+  const initials = escapeHtml(channelInitials(name));
+  return `<span style="display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:999px;background:hsl(${channelHue(name)} 65% 42%);color:#fff;font-size:11px;font-weight:800;margin-right:6px;vertical-align:middle">${initials}</span>`;
 }
 
 export function dualSeriesOption(
@@ -170,8 +176,6 @@ export function hourWeekdayOption(matrix: number[][]): EChartsOption {
 export interface HorizontalBarItem {
   name: string;
   value: number;
-  url?: string | null;
-  thumb?: string | null;
 }
 
 export function horizontalBarOption(items: HorizontalBarItem[], valueLabel: string): EChartsOption {
@@ -188,20 +192,11 @@ export function horizontalBarOption(items: HorizontalBarItem[], valueLabel: stri
         }[];
         const first = list[0];
         const item = sorted.find((entry) => entry.name === first?.name);
-        const name = escapeHtml(first?.name ?? item?.name ?? "");
-        const lines: string[] = [];
-        if (item?.thumb) {
-          lines.push(
-            `<img src="${escapeHtml(item.thumb)}" alt="" style="display:block;width:160px;height:90px;object-fit:cover;border-radius:6px;margin-bottom:6px">`,
-          );
-        }
-        lines.push(`<strong>${name}</strong>`);
-        lines.push(`${escapeHtml(valueLabel)}: ${first?.value ?? item?.value ?? ""}`);
-        if (item?.url) {
-          lines.push(
-            `<a href="${escapeHtml(item.url)}" target="_blank" rel="noopener noreferrer" style="color:#fda4af">Open channel ↗</a>`,
-          );
-        }
+        const rawName = first?.name ?? item?.name ?? "";
+        const lines: string[] = [
+          `${monogramHtml(rawName)}<strong>${escapeHtml(rawName)}</strong>`,
+          `${escapeHtml(valueLabel)}: ${first?.value ?? item?.value ?? ""}`,
+        ];
         return lines.join("<br/>");
       },
     },
@@ -233,7 +228,16 @@ export function treemapOption(channels: ChannelStat[]): EChartsOption {
     tooltip: {
       formatter: (params: unknown) => {
         const p = params as { name: string; value: number };
-        return `${p.name}<br/>${p.value} watches`;
+        const channel = channels.find((c) => c.name === p.name);
+        const lines = [
+          `${monogramHtml(p.name)}<strong>${escapeHtml(p.name)}</strong>`,
+          `${p.value} watches`,
+        ];
+        if (channel) {
+          lines.push(`${channel.distinctVideos} distinct videos`);
+          lines.push(`${formatLengthSeconds(channel.totalLengthSeconds)} total length`);
+        }
+        return lines.join("<br/>");
       },
     },
     series: [
@@ -258,7 +262,23 @@ export function donutOption(channels: ChannelStat[], limit = 8): EChartsOption {
   if (rest > 0) data.push({ name: "Other", value: rest });
   return {
     color: CHART_COLORS,
-    tooltip: { trigger: "item", formatter: "{b}<br/>{c} watches ({d}%)" },
+    tooltip: {
+      trigger: "item",
+      formatter: (params: unknown) => {
+        const p = params as { name: string; value: number; percent?: number };
+        const prefix = p.name === "Other" ? "" : monogramHtml(p.name);
+        const lines = [
+          `${prefix}<strong>${escapeHtml(p.name)}</strong>`,
+          `${p.value} watches${p.percent !== undefined ? ` (${Number(p.percent).toFixed(1)}%)` : ""}`,
+        ];
+        const channel = channels.find((c) => c.name === p.name);
+        if (channel) {
+          lines.push(`${channel.distinctVideos} distinct videos`);
+          lines.push(`${formatLengthSeconds(channel.totalLengthSeconds)} total length`);
+        }
+        return lines.join("<br/>");
+      },
+    },
     legend: {
       orient: "vertical",
       right: 8,
