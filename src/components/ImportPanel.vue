@@ -3,8 +3,8 @@ import { ref } from "vue";
 import { storeToRefs } from "pinia";
 import { useHistoryStore } from "../state/store";
 import type { InputFile } from "../ingestion/takeout";
-import { formatCount, formatDateTimePH } from "../visualization/format";
 import ProgressBar from "./ProgressBar.vue";
+import SavedAnalysesPicker from "./SavedAnalysesPicker.vue";
 
 const store = useHistoryStore();
 const {
@@ -15,6 +15,7 @@ const {
   parseWarnings,
   tauriRuntime,
   savedAnalysisInfo,
+  savedAnalysesInfo,
 } = storeToRefs(store);
 const fileInput = ref<HTMLInputElement | null>(null);
 const dragging = ref(false);
@@ -52,23 +53,14 @@ async function onDrop(event: DragEvent): Promise<void> {
     <p class="muted">
       Drop a Takeout <strong>.zip</strong>, <code>watch-history.json</code>/<code>.html</code>, or a
       backup <code>.csv</code> from this app. Split zips welcome; search history is ignored. Parsed
-      locally — nothing is uploaded. Imports auto-save on this device for instant restore; “Delete
-      saved analysis” removes them.
+      locally — nothing is uploaded. Imports auto-save on this device for instant restore from the
+      dropdown below; “Delete saved analyses” removes them.
     </p>
 
     <div v-if="savedAnalysisInfo" class="saved-box">
-      <strong>Saved analysis on this device</strong>
-      <p class="muted">
-        {{ formatCount(savedAnalysisInfo.eventCount) }} watches,
-        {{ formatDateTimePH(savedAnalysisInfo.savedAtMs) }} (Philippine Time). Restoring needs no
-        import and reuses fetched lengths — no quota spent.
-      </p>
-      <div class="actions saved-actions">
-        <button type="button" @click="store.restoreSavedAnalysis">Restore saved</button>
-        <button type="button" class="ghost" @click="store.clearSavedAnalysis">
-          Delete saved analysis
-        </button>
-      </div>
+      <strong>Saved analyses on this device ({{ savedAnalysesInfo.length }})</strong>
+      <p class="muted">Restoring needs no import and reuses fetched lengths — no quota spent.</p>
+      <SavedAnalysesPicker show-delete />
     </div>
 
     <div

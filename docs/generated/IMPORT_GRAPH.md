@@ -1,7 +1,7 @@
 <!-- GENERATED FILE — DO NOT EDIT MANUALLY. Regenerate with: npx tsx scripts/generate-agent-context.ts -->
 # Import Graph
 
-Generated: 2026-12-13T13:15:01.024Z
+Generated: 2026-12-13T14:23:48.519Z
 Source: scripts/generate-agent-context.ts
 
 Actual import relationships between source files, resolved relative to the repository root.
@@ -32,10 +32,14 @@ Actual import relationships between source files, resolved relative to the repos
 ### src/components/ImportPanel.vue
 - → src\ingestion\takeout.ts
 - → src\state\store.ts
-- → src\visualization\format.ts
 
 ### src/components/LengthSettings.vue
 - → src\ingestion\videoLengths.ts
+- → src\state\store.ts
+- → src\visualization\format.ts
+
+### src/components/SavedAnalysesPicker.vue
+- → src\state\savedAnalysis.ts
 - → src\state\store.ts
 - → src\visualization\format.ts
 
@@ -86,6 +90,7 @@ Actual import relationships between source files, resolved relative to the repos
 
 ### src/visualization/chartOptions.ts
 - → src\analysis\aggregates.ts
+- → src\visualization\format.ts
 
 ### src/visualization/format.test.ts
 - → src\visualization\format.ts

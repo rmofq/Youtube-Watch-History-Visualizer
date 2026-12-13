@@ -19,6 +19,7 @@ const {
   lengthCacheCount,
   overview,
   savedAnalysisInfo,
+  savedAnalysesInfo,
   importMatchesSaved,
   missingLengthIds,
   unknownLengthIds,
@@ -86,10 +87,13 @@ function onLengthProviderChange(event: Event): void {
       ✓ Same data as saved — lengths reused, no quota used.
     </p>
     <p v-if="savedAnalysisInfo" class="muted">
-      Saved: {{ formatCount(savedAnalysisInfo.eventCount) }} watches,
-      {{ formatDateTimePH(savedAnalysisInfo.savedAtMs) }}.
+      {{ formatCount(savedAnalysesInfo.length) }} saved
+      {{ savedAnalysesInfo.length === 1 ? "analysis" : "analyses" }} on this device (latest:
+      {{ formatCount(savedAnalysisInfo.eventCount) }} watches,
+      {{ formatDateTimePH(savedAnalysisInfo.savedAtMs) }}) — restore any from the Saved analysis
+      dropdown above.
       <button type="button" class="ghost" @click="store.clearSavedAnalysis">
-        Delete saved analysis
+        Delete saved analyses
       </button>
     </p>
 

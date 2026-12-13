@@ -7,6 +7,7 @@ import LengthSettings from "./components/LengthSettings.vue";
 import SummaryView from "./components/SummaryView.vue";
 import DetailedView from "./components/DetailedView.vue";
 import ProgressBar from "./components/ProgressBar.vue";
+import SavedAnalysesPicker from "./components/SavedAnalysesPicker.vue";
 import type { InputFile } from "./ingestion/takeout";
 import { formatCount } from "./visualization/format";
 
@@ -137,6 +138,7 @@ async function onNativeDialog(): Promise<void> {
             Desktop dialog…
           </button>
           <button type="button" class="ghost" @click="store.clearAll">Clear data</button>
+          <SavedAnalysesPicker @restored="showDetailed" />
         </div>
         <input
           ref="replaceInput"
@@ -165,8 +167,8 @@ async function onNativeDialog(): Promise<void> {
 
     <footer class="muted footer">
       Private by design: your file never leaves this device (only video IDs are sent for length
-      lookups). Imports auto-save locally — delete anytime with “Delete saved analysis” or “Clear
-      data”. Times use Philippine Time (Asia/Manila).
+      lookups). Imports auto-save locally — restore any from the Saved analysis dropdown, delete
+      anytime with “Delete saved analyses” or “Clear data”. Times use Philippine Time (Asia/Manila).
     </footer>
   </div>
 </template>
