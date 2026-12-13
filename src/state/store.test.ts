@@ -38,6 +38,7 @@ describe("negative length cache", () => {
   it("remembers unavailable videos, skips them later, and retries on request", async () => {
     const store = useHistoryStore();
     await store.importFiles([historyFile()]);
+    expect(store.importProgress).toBeNull();
     expect(store.missingLengthIds).toEqual(["aaaaaaaaaaa", "bbbbbbbbbbb"]);
 
     let calls = 0;

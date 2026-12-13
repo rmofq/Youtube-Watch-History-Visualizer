@@ -6,9 +6,9 @@ import {
 } from "./videoLengths";
 
 describe("resolveLengthProvider", () => {
-  it("defaults to yt-dlp on desktop and the Data API on the web", () => {
+  it("prefers the Data API whenever a key is set, else yt-dlp on desktop", () => {
+    expect(resolveLengthProvider("auto", { isTauri: true, hasApiKey: true })).toBe("dataApi");
     expect(resolveLengthProvider("auto", { isTauri: true, hasApiKey: false })).toBe("ytdlp");
-    expect(resolveLengthProvider("auto", { isTauri: true, hasApiKey: true })).toBe("ytdlp");
     expect(resolveLengthProvider("auto", { isTauri: false, hasApiKey: true })).toBe("dataApi");
     expect(resolveLengthProvider("auto", { isTauri: false, hasApiKey: false })).toBeNull();
   });

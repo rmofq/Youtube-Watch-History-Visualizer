@@ -1,7 +1,12 @@
 import { computed, ref } from "vue";
 import { defineStore } from "pinia";
 import { generateDemoEvents, generateDemoLengths } from "../ingestion/demo";
-import { parseInputFiles, type InputFile } from "../ingestion/takeout";
+import {
+  parseInputFiles,
+  type InputFile,
+  type ParsePhase,
+  type ParseProgress,
+} from "../ingestion/takeout";
 import {
   cancelYtDlpLengths,
   fetchLengthsViaDataApi,
@@ -102,6 +107,7 @@ export const useHistoryStore = defineStore("history", () => {
   const lengths = ref<Record<string, number>>({});
   const unknownLengths = ref<Record<string, number>>(loadUnknownLengthCache());
   const status = ref<"idle" | "loading" | "ready" | "error">("idle");
+  const importProgress = ref<{ percent: number | null; label: string } | null>(null);
   const errorMessage = ref<string | null>(null);
   const parseSkipped = ref(0);
   const parseWarnings = ref<string[]>([]);
@@ -227,9 +233,7 @@ export const useHistoryStore = defineStore("history", () => {
     sourceLabel.value = snapshot.sourceLabel || "Saved analysis";
     isDemo.value = false;
     parseSkipped.value = 0;
-    parseWarnings.value = [
-      "Restored your saved analysis from this device — no file import or length fetching was needed.",
-    ];
+    parseWarnings.value = ["Restored saved analysis from this device."];
     errorMessage.value = null;
     importMatchesSaved.value = true;
     savedAnalysisInfo.value = toSavedAnalysisInfo(snapshot);
@@ -246,16 +250,43 @@ export const useHistoryStore = defineStore("history", () => {
     importMatchesSaved.value = false;
   }
 
+  function parsePhaseLabel(phase: ParsePhase): string {
+    switch (phase) {
+      case "reading":
+        return "Reading";
+      case "extracting":
+        return "Extracting";
+      case "parsing":
+        return "Parsing";
+      case "done":
+        return "Done";
+    }
+  }
+
+  function applyImportProgress(progress: ParseProgress): void {
+    const raw =
+      progress.fileCount > 0
+        ? Math.round(((progress.fileIndex + progress.fraction) / progress.fileCount) * 100)
+        : 0;
+    const percent = Math.min(100, Math.max(importProgress.value?.percent ?? 0, raw));
+    const prefix = progress.fileCount > 1 ? `${progress.fileIndex + 1}/${progress.fileCount} ` : "";
+    importProgress.value = {
+      percent,
+      label: `${prefix}${parsePhaseLabel(progress.phase)} ${progress.fileName}…`,
+    };
+  }
+
   async function importFiles(inputs: InputFile[]): Promise<void> {
     if (inputs.length === 0) return;
     status.value = "loading";
+    importProgress.value = { percent: 0, label: `Reading ${inputs[0].name}…` };
     errorMessage.value = null;
     try {
-      const result = await parseInputFiles(inputs);
+      const result = await parseInputFiles(inputs, applyImportProgress);
       if (result.events.length === 0) {
         status.value = "error";
         errorMessage.value =
-          "No watch events found. Make sure the file is a Google Takeout watch-history.json inside a zip (or watch-history.html), or a backup CSV exported from this app.";
+          "No watch events found. Use a Takeout zip with watch-history.json/.html, or a backup CSV from this app.";
         parseWarnings.value = result.warnings;
         parseSkipped.value = result.skipped;
         return;
@@ -277,16 +308,20 @@ export const useHistoryStore = defineStore("history", () => {
     } catch (error) {
       status.value = "error";
       errorMessage.value = error instanceof Error ? error.message : String(error);
+    } finally {
+      importProgress.value = null;
     }
   }
 
   async function importViaNativeDialog(): Promise<void> {
     status.value = "loading";
+    importProgress.value = { percent: null, label: "Choosing a file…" };
     errorMessage.value = null;
     try {
       const picked = await pickTakeoutFileViaDialog(lastDirectory.value);
       if (!picked) {
         status.value = hasData.value ? "ready" : "idle";
+        importProgress.value = null;
         return;
       }
       lastDirectory.value = picked.directory;
@@ -294,6 +329,7 @@ export const useHistoryStore = defineStore("history", () => {
       await importFiles([{ blob: picked.blob, name: picked.name }]);
     } catch (error) {
       status.value = "error";
+      importProgress.value = null;
       errorMessage.value = error instanceof Error ? error.message : String(error);
     }
   }
@@ -311,6 +347,7 @@ export const useHistoryStore = defineStore("history", () => {
     lengthErrors.value = [];
     lengthProgress.value = null;
     status.value = "ready";
+    importProgress.value = null;
     errorMessage.value = null;
   }
 
@@ -318,6 +355,7 @@ export const useHistoryStore = defineStore("history", () => {
     events.value = [];
     lengths.value = {};
     status.value = "idle";
+    importProgress.value = null;
     errorMessage.value = null;
     clearSavedAnalysis();
     parseSkipped.value = 0;
@@ -361,8 +399,8 @@ export const useHistoryStore = defineStore("history", () => {
             : (() => {
                 throw new Error(
                   lengthProvider.value === "dataApi"
-                    ? "Add your YouTube Data API key in length settings, or choose Automatic (yt-dlp in the desktop exe, no key needed)."
-                    : "Video lengths are not available yet: in the desktop exe they are fetched with yt-dlp (no setup); in the web version add a YouTube Data API key in length settings.",
+                    ? "Add a free YouTube Data API key in Video lengths settings."
+                    : "Add a free YouTube Data API key for fast, reliable lengths — or use the desktop exe's slower built-in yt-dlp fallback.",
                 );
               })();
       lengths.value = { ...lengths.value, ...result.lengths };
@@ -390,7 +428,7 @@ export const useHistoryStore = defineStore("history", () => {
       const message = error instanceof Error ? error.message : String(error);
       if (message === "aborted" || lengthAbort?.signal.aborted) {
         lengthStatus.value = "idle";
-        lengthErrors.value = ["Length fetching cancelled. Already-fetched lengths were kept."];
+        lengthErrors.value = ["Fetching cancelled — fetched lengths were kept."];
       } else {
         lengthStatus.value = "error";
         lengthErrors.value = [message];
@@ -409,6 +447,7 @@ export const useHistoryStore = defineStore("history", () => {
     events,
     lengths,
     status,
+    importProgress,
     errorMessage,
     parseSkipped,
     parseWarnings,

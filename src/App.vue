@@ -6,12 +6,21 @@ import ImportPanel from "./components/ImportPanel.vue";
 import LengthSettings from "./components/LengthSettings.vue";
 import SummaryView from "./components/SummaryView.vue";
 import DetailedView from "./components/DetailedView.vue";
+import ProgressBar from "./components/ProgressBar.vue";
 import type { InputFile } from "./ingestion/takeout";
 import { formatCount } from "./visualization/format";
 
 const store = useHistoryStore();
-const { hasData, status, sourceLabel, isDemo, tauriRuntime, rememberUsername, parseSkipped } =
-  storeToRefs(store);
+const {
+  hasData,
+  status,
+  importProgress,
+  sourceLabel,
+  isDemo,
+  tauriRuntime,
+  rememberUsername,
+  parseSkipped,
+} = storeToRefs(store);
 const view = ref<"summary" | "detailed">("detailed");
 const replaceInput = ref<HTMLInputElement | null>(null);
 const dragging = ref(false);
@@ -70,9 +79,7 @@ async function onNativeDialog(): Promise<void> {
       <div class="brand">
         <span class="brand-mark">▶</span>
         <div>
-          <div class="brand-title">
-            Youtube Watch History Visualizer
-          </div>
+          <div class="brand-title">Youtube Watch History Visualizer</div>
           <div class="muted brand-sub">
             Your Takeout, visualized by day · month · year — 100% local
           </div>
@@ -81,21 +88,17 @@ async function onNativeDialog(): Promise<void> {
 
       <div class="username-box">
         <label>
-          Display name / email for the summary
+          Display name for summary
           <input
             type="text"
             maxlength="80"
-            placeholder="You — shown as “Name's Watch History” in the shared summary"
+            placeholder="Shown as “Name's Watch History”"
             :value="usernameModel"
             @input="onUsernameInput"
-          >
+          />
         </label>
         <label class="remember-small">
-          <input
-            type="checkbox"
-            :checked="rememberUsername"
-            @change="onRememberUsername"
-          >
+          <input type="checkbox" :checked="rememberUsername" @change="onRememberUsername" />
           Remember on this device
         </label>
       </div>
@@ -105,23 +108,11 @@ async function onNativeDialog(): Promise<void> {
 
     <template v-else>
       <div class="view-toolbar card">
-        <div
-          class="view-tabs"
-          role="tablist"
-          aria-label="View"
-        >
-          <button
-            type="button"
-            :class="{ active: view === 'summary' }"
-            @click="view = 'summary'"
-          >
+        <div class="view-tabs" role="tablist" aria-label="View">
+          <button type="button" :class="{ active: view === 'summary' }" @click="view = 'summary'">
             Summary
           </button>
-          <button
-            type="button"
-            :class="{ active: view === 'detailed' }"
-            @click="view = 'detailed'"
-          >
+          <button type="button" :class="{ active: view === 'detailed' }" @click="view = 'detailed'">
             Detailed
           </button>
         </div>
@@ -132,28 +123,13 @@ async function onNativeDialog(): Promise<void> {
             <span v-if="isDemo">· synthetic demo data</span>
             <span v-if="tauriRuntime">· desktop exe</span>
           </span>
-          <button
-            type="button"
-            class="secondary"
-            @click="replaceInput?.click()"
-          >
+          <button type="button" class="secondary" @click="replaceInput?.click()">
             Import another file…
           </button>
-          <button
-            v-if="tauriRuntime"
-            type="button"
-            class="secondary"
-            @click="onNativeDialog"
-          >
+          <button v-if="tauriRuntime" type="button" class="secondary" @click="onNativeDialog">
             Desktop dialog…
           </button>
-          <button
-            type="button"
-            class="ghost"
-            @click="store.clearAll"
-          >
-            Clear data
-          </button>
+          <button type="button" class="ghost" @click="store.clearAll">Clear data</button>
         </div>
         <input
           ref="replaceInput"
@@ -162,28 +138,26 @@ async function onNativeDialog(): Promise<void> {
           accept=".zip,.json,.html,.htm,.csv,application/zip,application/json,text/html,text/csv"
           hidden
           @change="onReplaceSelected"
-        >
+        />
       </div>
 
-      <p
-        v-if="status === 'loading'"
-        class="muted"
-      >
-        Reading your file locally…
-      </p>
+      <div v-if="status === 'loading'" class="card loading-card">
+        <ProgressBar
+          v-if="importProgress"
+          :percent="importProgress.percent"
+          :label="importProgress.label"
+        />
+        <p v-else class="muted">Reading your file…</p>
+      </div>
       <LengthSettings />
       <SummaryView v-if="view === 'summary'" />
       <DetailedView v-else />
     </template>
 
     <footer class="muted footer">
-      Privacy: your Takeout file is parsed only in this browser/app window. Nothing is uploaded to a
-      server owned by this project. After import, your analyzed data and fetched video lengths are
-      saved only on this device so the same visualization can be restored without re-importing or
-      re-fetching; delete it anytime with “Delete saved analysis” or “Clear data”. Video-length
-      lookups send only distinct video IDs to YouTube (desktop exe: bundled yt-dlp or your own
-      YouTube Data API key — your choice; web: optional YouTube Data API with your own key). All
-      calendar bucketing uses Philippine Time (Asia/Manila).
+      Private by design: your file never leaves this device (only video IDs are sent for length
+      lookups). Imports auto-save locally — delete anytime with “Delete saved analysis” or “Clear
+      data”. Times use Philippine Time (Asia/Manila).
     </footer>
   </div>
 </template>

@@ -1,7 +1,7 @@
 <!-- GENERATED FILE — DO NOT EDIT MANUALLY. Regenerate with: npx tsx scripts/generate-agent-context.ts -->
 # File Index
 
-Generated: 2026-12-12T13:16:49.894Z
+Generated: 2026-12-13T12:21:33.651Z
 Source: scripts/generate-agent-context.ts
 
 A navigational index of relevant source files, their directory, domain, and responsibility.
@@ -21,6 +21,7 @@ A navigational index of relevant source files, their directory, domain, and resp
 | src/components/DetailedView.vue | Components | UI component |
 | src/components/ImportPanel.vue | Components | UI component |
 | src/components/LengthSettings.vue | Components | UI component |
+| src/components/ProgressBar.vue | Components | UI component |
 | src/components/SummaryView.vue | Components | UI component |
 | src/env.d.ts | Source (other) | Source file |
 | src/ingestion/csv.test.ts | Tests | Tests / regression |
@@ -42,4 +43,4 @@ A navigational index of relevant source files, their directory, domain, and resp
 | src/visualization/format.ts | Source (other) | Source file |
 | vite.config.ts | Root / config | Source file |
 
-Total files: 33
+Total files: 34

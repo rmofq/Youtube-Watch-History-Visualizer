@@ -3,8 +3,8 @@ use std::collections::{HashMap, HashSet};
 use std::io::{BufRead, BufReader, Read};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::mpsc;
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::{mpsc, Arc};
 use std::time::{Duration, Instant};
 use tauri::ipc::Channel;
 
@@ -115,7 +115,13 @@ fn parse_duration_line(line: &str, map: &mut HashMap<String, u64>) {
     }
 }
 
-fn run_yt_dlp(binary: &Path, ids: &[String], proxy: Option<&str>, timeout: Duration) -> BatchOutcome {
+fn run_yt_dlp(
+    binary: &Path,
+    ids: &[String],
+    proxy: Option<&str>,
+    timeout: Duration,
+    on_found: &dyn Fn(usize),
+) -> BatchOutcome {
     let mut command = Command::new(binary);
     command
         .arg("--skip-download")
@@ -135,6 +141,13 @@ fn run_yt_dlp(binary: &Path, ids: &[String], proxy: Option<&str>, timeout: Durat
         command.arg(format!("https://www.youtube.com/watch?v={id}"));
     }
     command.stdout(Stdio::piped()).stderr(Stdio::piped());
+    command.env("PYTHONUNBUFFERED", "1");
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        command.creation_flags(CREATE_NO_WINDOW);
+    }
 
     let mut child: Child = match command.spawn() {
         Ok(child) => child,
@@ -184,7 +197,10 @@ fn run_yt_dlp(binary: &Path, ids: &[String], proxy: Option<&str>, timeout: Durat
     let mut cancelled = false;
     loop {
         match rx.recv_timeout(Duration::from_millis(120)) {
-            Ok(line) => parse_duration_line(&line, &mut map),
+            Ok(line) => {
+                parse_duration_line(&line, &mut map);
+                on_found(map.len());
+            }
             Err(mpsc::RecvTimeoutError::Timeout) => {}
             Err(mpsc::RecvTimeoutError::Disconnected) => break,
         }
@@ -202,6 +218,7 @@ fn run_yt_dlp(binary: &Path, ids: &[String], proxy: Option<&str>, timeout: Durat
             Ok(Some(_)) => {
                 while let Ok(line) = rx.try_recv() {
                     parse_duration_line(&line, &mut map);
+                    on_found(map.len());
                 }
                 break;
             }
@@ -243,10 +260,11 @@ fn fetch_batch(
     proxy: Option<&str>,
     retried: bool,
     depth: usize,
+    on_found: &dyn Fn(usize),
 ) -> (HashMap<String, u64>, Vec<String>) {
     let mut errors: Vec<String> = Vec::new();
     let timeout = Duration::from_secs((45 + ids.len() as u64 * 4).min(300));
-    let outcome = run_yt_dlp(binary, ids, proxy, timeout);
+    let outcome = run_yt_dlp(binary, ids, proxy, timeout, on_found);
     if let Some(spawn_error) = outcome.spawn_error {
         errors.push(spawn_error);
         return (outcome.map, errors);
@@ -261,7 +279,9 @@ fn fetch_batch(
         if sleep_cancellable(backoff) {
             return (map, errors);
         }
-        let (retry_map, retry_errors) = fetch_batch(binary, ids, proxy, true, depth + 1);
+        let base = map.len();
+        let (retry_map, retry_errors) =
+            fetch_batch(binary, ids, proxy, true, depth + 1, &|n| on_found(base + n));
         errors.extend(retry_errors);
         map.extend(retry_map);
         return (map, errors);
@@ -272,13 +292,24 @@ fn fetch_batch(
         ids.len() > 1 && (outcome.timed_out || (map.is_empty() && !missing.is_empty() && depth < 4));
     if should_bisect {
         let mid = ids.len() / 2;
-        let (left_map, left_errors) = fetch_batch(binary, &ids[..mid], proxy, retried, depth + 1);
+        let (left_map, left_errors) =
+            fetch_batch(binary, &ids[..mid], proxy, retried, depth + 1, on_found);
         errors.extend(left_errors);
         map.extend(left_map);
+        on_found(map.len());
         if !CANCELLED.load(Ordering::SeqCst) {
-            let (right_map, right_errors) = fetch_batch(binary, &ids[mid..], proxy, retried, depth + 1);
+            let base = map.len();
+            let (right_map, right_errors) = fetch_batch(
+                binary,
+                &ids[mid..],
+                proxy,
+                retried,
+                depth + 1,
+                &|n| on_found(base + n),
+            );
             errors.extend(right_errors);
             map.extend(right_map);
+            on_found(map.len());
         }
     } else if outcome.timed_out && ids.len() == 1 {
         let snippet: String = outcome.stderr.chars().take(200).collect();
@@ -310,7 +341,22 @@ fn fetch_lengths_blocking(
             errors.push("Length fetching cancelled.".to_string());
             break;
         }
-        let (batch_map, batch_errors) = fetch_batch(&binary, batch, proxy_ref, false, 0);
+        let base_done = done;
+        let base_found = lengths.len();
+        let found_max = Arc::new(AtomicUsize::new(base_found));
+        let channel = on_progress.clone();
+        let on_found = move |found_in_batch: usize| {
+            let target = base_found + found_in_batch;
+            let previous = found_max.fetch_max(target, Ordering::SeqCst);
+            let found = previous.max(target);
+            let done_now = (base_done + (found - base_found)).min(total);
+            let _ = channel.send(LengthProgress {
+                done: done_now,
+                total,
+                found,
+            });
+        };
+        let (batch_map, batch_errors) = fetch_batch(&binary, batch, proxy_ref, false, 0, &on_found);
         errors.extend(batch_errors);
         lengths.extend(batch_map);
         done += batch.len();
