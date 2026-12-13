@@ -5,8 +5,10 @@
 ### Added
 
 - Summary is now four pages — Overview (with favorite channel, peak hour, and busiest year highlights), Top channels, Most rewatched, and Longest videos, each with ranked thumbnails — downloadable individually or all at once as PNGs
-- Channel names are clickable everywhere they are shown (Top channels, tables, day list, summary) when Takeout provided a channel URL; hovering a Top channels bar shows the channel's thumbnail and link, clicking the bar opens the channel
-- Detailed view can separate YouTube from YouTube Music (source filter chips with counts; Music watches are badged in lists/tables)
+- Channel names are clickable everywhere they are shown (Top channels, tables, day list, summary) when Takeout provided a channel URL; hovering a channel bar, donut slice, or treemap block shows its monogram icon and stats, and clicking it opens the channel (channel displays use monogram icons, not video thumbnails)
+- Detailed view can separate YouTube from YouTube Music (source filter chips with counts; Music watches are badged in lists/tables). Categorization uses the Takeout `product` field, so it applies to JSON/CSV imports; HTML imports carry no product info and count as YouTube
+- Clicking the Detailed tab now scrolls straight to the dashboard below the Video lengths section
+- Summary pages 3 (Most rewatched) and 4 (Longest videos) always include video titles and thumbnails
 
 ### Fixed
 

@@ -3,7 +3,7 @@ import { computed, ref } from "vue";
 import { storeToRefs } from "pinia";
 import { toPng } from "html-to-image";
 import { useHistoryStore } from "../state/store";
-import { bucketize, channelOf, hourlyDistribution, type ChannelStat } from "../analysis/aggregates";
+import { bucketize, hourlyDistribution } from "../analysis/aggregates";
 import { utcRangeToPhDateKey } from "../ingestion/model";
 import {
   channelHue,
@@ -66,16 +66,6 @@ const busiestYear = computed(() => {
   }
   return best;
 });
-
-function representativeThumb(channelName: string | null | undefined): string | null {
-  if (!channelName) return null;
-  const representative = events.value.find((e) => channelOf(e) === channelName);
-  return representative ? videoThumbnailUrl(representative.videoId) : null;
-}
-
-function representativeThumbForChannel(channel: ChannelStat): string | null {
-  return representativeThumb(channel.name);
-}
 
 const rangeLabel = computed(() => {
   if (overview.value.dateFromMs === null || overview.value.dateToMs === null) return "";
@@ -177,7 +167,8 @@ async function downloadAllPages(): Promise<void> {
         {{ exporting ? "Rendering…" : "Download all pages" }}
       </button>
       <span class="muted"
-        >Download each page as a PNG to share. Check titles before sharing publicly.</span
+        >Download each page as a PNG to share. Pages 3–4 always include titles and thumbnails —
+        check before sharing publicly.</span
       >
       <span v-if="exportError" class="error-text">{{ exportError }}</span>
     </div>
@@ -259,13 +250,6 @@ async function downloadAllPages(): Promise<void> {
                 }"
                 >{{ channelInitials(favoriteChannel.name) }}</span
               >
-              <img
-                v-if="includeTitles && representativeThumbForChannel(favoriteChannel)"
-                class="highlight-thumb"
-                :src="representativeThumbForChannel(favoriteChannel) ?? undefined"
-                alt=""
-                crossorigin="anonymous"
-              />
               <a
                 v-if="favoriteChannel.url"
                 :href="favoriteChannel.url"
@@ -371,13 +355,6 @@ async function downloadAllPages(): Promise<void> {
               }"
               >{{ channelInitials(overview.topChannelsByLength[0].name) }}</span
             >
-            <img
-              v-if="includeTitles && representativeThumb(overview.topChannelsByLength[0].name)"
-              class="summary-foot-thumb"
-              :src="representativeThumb(overview.topChannelsByLength[0].name) ?? undefined"
-              alt=""
-              crossorigin="anonymous"
-            />
             <strong>{{ overview.topChannelsByLength[0].name }}</strong>
             ({{ formatLengthSeconds(overview.topChannelsByLength[0].totalLengthSeconds) }})
           </span>
@@ -390,13 +367,6 @@ async function downloadAllPages(): Promise<void> {
               }"
               >{{ channelInitials(overview.topChannelsByWatches[0].name) }}</span
             >
-            <img
-              v-if="includeTitles && representativeThumb(overview.topChannelsByWatches[0].name)"
-              class="summary-foot-thumb"
-              :src="representativeThumb(overview.topChannelsByWatches[0].name) ?? undefined"
-              alt=""
-              crossorigin="anonymous"
-            />
             <strong>{{ overview.topChannelsByWatches[0].name }}</strong>
             ({{ formatCount(overview.topChannelsByWatches[0].watches) }})
           </span>
@@ -453,13 +423,6 @@ async function downloadAllPages(): Promise<void> {
                 class="rank-row"
               >
                 <span class="rank-badge">{{ index + 1 }}</span>
-                <img
-                  v-if="includeTitles && representativeThumbForChannel(channel)"
-                  class="row-thumb"
-                  :src="representativeThumbForChannel(channel) ?? undefined"
-                  alt=""
-                  crossorigin="anonymous"
-                />
                 <span
                   class="channel-icon lg"
                   :style="{ backgroundColor: `hsl(${channelHue(channel.name)} 65% 42%)` }"
@@ -493,13 +456,6 @@ async function downloadAllPages(): Promise<void> {
                 class="rank-row"
               >
                 <span class="rank-badge">{{ index + 1 }}</span>
-                <img
-                  v-if="includeTitles && representativeThumbForChannel(channel)"
-                  class="row-thumb"
-                  :src="representativeThumbForChannel(channel) ?? undefined"
-                  alt=""
-                  crossorigin="anonymous"
-                />
                 <span
                   class="channel-icon lg"
                   :style="{ backgroundColor: `hsl(${channelHue(channel.name)} 65% 42%)` }"
@@ -547,44 +503,30 @@ async function downloadAllPages(): Promise<void> {
           <li v-for="(video, index) in mostRewatched" :key="video.videoId" class="rank-row">
             <span class="rank-badge">{{ index + 1 }}</span>
             <img
-              v-if="includeTitles && videoThumbnailUrl(video.videoId)"
+              v-if="videoThumbnailUrl(video.videoId)"
               class="row-thumb"
               :src="videoThumbnailUrl(video.videoId) ?? undefined"
               alt=""
               crossorigin="anonymous"
             />
             <span class="row-main">
-              <template v-if="includeTitles">
-                <a :href="video.url" target="_blank" rel="noopener noreferrer"
-                  ><strong>{{ video.title }}</strong></a
+              <a :href="video.url" target="_blank" rel="noopener noreferrer"
+                ><strong>{{ video.title }}</strong></a
+              >
+              <span class="row-meta">
+                <a
+                  v-if="video.channelUrl"
+                  :href="video.channelUrl"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  >{{ video.channelName ?? "Unknown channel" }}</a
                 >
-                <span class="row-meta">
-                  <a
-                    v-if="video.channelUrl"
-                    :href="video.channelUrl"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    >{{ video.channelName ?? "Unknown channel" }}</a
-                  >
-                  <span v-else>{{ video.channelName ?? "Unknown channel" }}</span>
-                  <span v-if="video.productGroup === 'music'" class="badge">YouTube Music</span>
-                </span>
-              </template>
-              <template v-else>
-                <strong>×{{ formatCount(video.watches) }} watches</strong>
-                <span class="row-meta">
-                  <span v-if="video.channelName">{{ video.channelName }}</span>
-                  <span v-if="video.productGroup === 'music'" class="badge">YouTube Music</span>
-                </span>
-              </template>
+                <span v-else>{{ video.channelName ?? "Unknown channel" }}</span>
+                <span v-if="video.productGroup === 'music'" class="badge">YouTube Music</span>
+              </span>
             </span>
-            <span class="row-stat">
-              <template v-if="includeTitles">×{{ formatCount(video.watches) }} watches</template>
-              <template v-else>{{ formatLengthSeconds(video.lengthSeconds) }}</template>
-            </span>
-            <span v-if="includeTitles" class="row-substat">{{
-              formatLengthSeconds(video.lengthSeconds)
-            }}</span>
+            <span class="row-stat">×{{ formatCount(video.watches) }} watches</span>
+            <span class="row-substat">{{ formatLengthSeconds(video.lengthSeconds) }}</span>
           </li>
         </ol>
         <p v-if="mostRewatched.length === 0" class="empty-note">No rewatches yet.</p>
@@ -610,36 +552,27 @@ async function downloadAllPages(): Promise<void> {
           <li v-for="(video, index) in longestVideos" :key="video.videoId" class="rank-row">
             <span class="rank-badge">{{ index + 1 }}</span>
             <img
-              v-if="includeTitles && videoThumbnailUrl(video.videoId)"
+              v-if="videoThumbnailUrl(video.videoId)"
               class="row-thumb"
               :src="videoThumbnailUrl(video.videoId) ?? undefined"
               alt=""
               crossorigin="anonymous"
             />
             <span class="row-main">
-              <template v-if="includeTitles">
-                <a :href="video.url" target="_blank" rel="noopener noreferrer"
-                  ><strong>{{ video.title }}</strong></a
+              <a :href="video.url" target="_blank" rel="noopener noreferrer"
+                ><strong>{{ video.title }}</strong></a
+              >
+              <span class="row-meta">
+                <a
+                  v-if="video.channelUrl"
+                  :href="video.channelUrl"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  >{{ video.channelName ?? "Unknown channel" }}</a
                 >
-                <span class="row-meta">
-                  <a
-                    v-if="video.channelUrl"
-                    :href="video.channelUrl"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    >{{ video.channelName ?? "Unknown channel" }}</a
-                  >
-                  <span v-else>{{ video.channelName ?? "Unknown channel" }}</span>
-                  <span v-if="video.productGroup === 'music'" class="badge">YouTube Music</span>
-                </span>
-              </template>
-              <template v-else>
-                <strong>{{ formatLengthSeconds(video.lengthSeconds) }}</strong>
-                <span class="row-meta">
-                  <span v-if="video.channelName">{{ video.channelName }}</span>
-                  <span v-if="video.productGroup === 'music'" class="badge">YouTube Music</span>
-                </span>
-              </template>
+                <span v-else>{{ video.channelName ?? "Unknown channel" }}</span>
+                <span v-if="video.productGroup === 'music'" class="badge">YouTube Music</span>
+              </span>
             </span>
             <span class="row-stat prominent">{{ formatLengthSeconds(video.lengthSeconds) }}</span>
           </li>

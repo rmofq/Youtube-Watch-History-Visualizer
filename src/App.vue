@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed, nextTick, ref } from "vue";
 import { storeToRefs } from "pinia";
 import { useHistoryStore } from "./state/store";
 import ImportPanel from "./components/ImportPanel.vue";
@@ -22,6 +22,13 @@ const {
   parseSkipped,
 } = storeToRefs(store);
 const view = ref<"summary" | "detailed">("detailed");
+const detailedSection = ref<HTMLElement | null>(null);
+
+async function showDetailed(): Promise<void> {
+  view.value = "detailed";
+  await nextTick();
+  detailedSection.value?.scrollIntoView({ behavior: "smooth", block: "start" });
+}
 const replaceInput = ref<HTMLInputElement | null>(null);
 const dragging = ref(false);
 
@@ -40,7 +47,7 @@ function onRememberUsername(event: Event): void {
 
 async function importInputs(inputs: InputFile[]): Promise<void> {
   await store.importFiles(inputs);
-  if (store.status === "ready") view.value = "detailed";
+  if (store.status === "ready") await showDetailed();
 }
 
 async function onReplaceSelected(event: Event): Promise<void> {
@@ -63,7 +70,7 @@ async function onGlobalDrop(event: DragEvent): Promise<void> {
 
 async function onNativeDialog(): Promise<void> {
   await store.importViaNativeDialog();
-  if (store.status === "ready") view.value = "detailed";
+  if (store.status === "ready") await showDetailed();
 }
 </script>
 
@@ -112,7 +119,7 @@ async function onNativeDialog(): Promise<void> {
           <button type="button" :class="{ active: view === 'summary' }" @click="view = 'summary'">
             Summary
           </button>
-          <button type="button" :class="{ active: view === 'detailed' }" @click="view = 'detailed'">
+          <button type="button" :class="{ active: view === 'detailed' }" @click="showDetailed">
             Detailed
           </button>
         </div>
@@ -151,7 +158,9 @@ async function onNativeDialog(): Promise<void> {
       </div>
       <LengthSettings />
       <SummaryView v-if="view === 'summary'" />
-      <DetailedView v-else />
+      <div v-else ref="detailedSection">
+        <DetailedView />
+      </div>
     </template>
 
     <footer class="muted footer">

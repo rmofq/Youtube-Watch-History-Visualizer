@@ -288,12 +288,7 @@ const weekdayOption = computed(() =>
 );
 const topChannelsWatchesOption = computed(() =>
   horizontalBarOption(
-    scopedOverview.value.topChannelsByWatches.map((c) => ({
-      name: c.name,
-      value: c.watches,
-      url: c.url,
-      thumb: channelThumb(c.name),
-    })),
+    scopedOverview.value.topChannelsByWatches.map((c) => ({ name: c.name, value: c.watches })),
     "Watches",
   ),
 );
@@ -302,17 +297,10 @@ const topChannelsLengthOption = computed(() =>
     scopedOverview.value.topChannelsByLength.map((c) => ({
       name: c.name,
       value: Number((c.totalLengthSeconds / 3600).toFixed(1)),
-      url: c.url,
-      thumb: channelThumb(c.name),
     })),
     "Length (h)",
   ),
 );
-
-function channelThumb(channelName: string): string | null {
-  const representative = scopedEvents.value.find((e) => channelOf(e) === channelName);
-  return representative ? videoThumbnailUrl(representative.videoId) : null;
-}
 
 function openChannelFromChart(params: unknown, channels: ChannelStat[]): void {
   const name = (params as { name?: string }).name;
@@ -324,12 +312,7 @@ const donutChartOption = computed(() => donutOption(scopedOverview.value.topChan
 const histogramChartOption = computed(() =>
   histogramOption(scopedOverview.value.durationHistogram),
 );
-const topChannelRows = computed(() =>
-  scopedOverview.value.topChannelsByWatches.slice(0, 5).map((channel) => ({
-    ...channel,
-    representative: scopedEvents.value.find((e) => channelOf(e) === channel.name),
-  })),
-);
+const topChannelRows = computed(() => scopedOverview.value.topChannelsByWatches.slice(0, 5));
 
 const watchCountsByVideo = computed(() => {
   const counts = new Map<string, number>();
@@ -401,6 +384,7 @@ function downloadCsv(): void {
           </button>
           <button
             type="button"
+            :disabled="youtubeWatchCount === 0"
             :class="{ active: productFilter === 'youtube' }"
             @click="productFilter = 'youtube'"
           >
@@ -408,6 +392,8 @@ function downloadCsv(): void {
           </button>
           <button
             type="button"
+            :disabled="musicWatchCount === 0"
+            title="YouTube Music watches are detected from the product field in JSON/CSV imports; HTML imports have no product info"
             :class="{ active: productFilter === 'music' }"
             @click="productFilter = 'music'"
           >
@@ -715,7 +701,7 @@ function downloadCsv(): void {
 
       <template v-if="scope !== 'day'">
         <p class="muted small channel-hint">
-          Hover a channel bar for its thumbnail and link — click a bar to open the channel.
+          Hover a bar, slice, or block for channel details — click it to open the channel.
         </p>
         <div class="grid-2">
           <div class="card">
@@ -746,11 +732,27 @@ function downloadCsv(): void {
         <div class="grid-2">
           <div class="card">
             <h3>Channel share (watches)</h3>
-            <VChart class="chart" :option="donutChartOption" autoresize />
+            <VChart
+              class="chart"
+              :option="donutChartOption"
+              autoresize
+              @click="
+                (params: unknown) =>
+                  openChannelFromChart(params, scopedOverview.topChannelsByWatches)
+              "
+            />
           </div>
           <div class="card">
             <h3>Channel treemap</h3>
-            <VChart class="chart" :option="treemapChartOption" autoresize />
+            <VChart
+              class="chart"
+              :option="treemapChartOption"
+              autoresize
+              @click="
+                (params: unknown) =>
+                  openChannelFromChart(params, scopedOverview.topChannelsByWatches)
+              "
+            />
           </div>
         </div>
         <div class="card">
@@ -762,32 +764,6 @@ function downloadCsv(): void {
                 :style="{ backgroundColor: `hsl(${channelHue(row.name)} 65% 42%)` }"
                 >{{ channelInitials(row.name) }}</span
               >
-              <a
-                v-if="
-                  row.representative && videoThumbnailUrl(row.representative.videoId) && row.url
-                "
-                class="thumb-link"
-                :href="row.url"
-                target="_blank"
-                rel="noopener noreferrer"
-                :aria-label="row.name"
-              >
-                <img
-                  class="video-thumb channel-thumb"
-                  :src="videoThumbnailUrl(row.representative.videoId) ?? undefined"
-                  alt=""
-                  loading="lazy"
-                  referrerpolicy="no-referrer"
-                />
-              </a>
-              <img
-                v-else-if="row.representative && videoThumbnailUrl(row.representative.videoId)"
-                class="video-thumb channel-thumb"
-                :src="videoThumbnailUrl(row.representative.videoId) ?? undefined"
-                alt=""
-                loading="lazy"
-                referrerpolicy="no-referrer"
-              />
               <span class="top-channel-main">
                 <a
                   v-if="row.url"
