@@ -17,7 +17,7 @@ Visualize your own YouTube watch history from a Google Takeout export — watche
 ## Run it
 
 - **Web**: <https://rmofq.github.io/Youtube-Watch-History-Visualizer/> (GitHub Pages build of this repo)
-- **Windows exe**: download the NSIS installer, MSI, or standalone zip (exe + yt-dlp sidecar) from [GitHub Releases](../../releases) (v1.5.0 assets). The exe requires the Microsoft Edge WebView2 runtime (preinstalled on Windows 11; the installer can fetch it). Binaries are unsigned, so Windows SmartScreen may warn on first run.
+- **Windows exe**: download the NSIS installer, MSI, or standalone zip (exe + yt-dlp sidecar) from [GitHub Releases](../../releases) (v1.6.0 assets). The exe requires the Microsoft Edge WebView2 runtime (preinstalled on Windows 11; the installer can fetch it). Binaries are unsigned, so Windows SmartScreen may warn on first run.
 
 ### Getting your YouTube watch history (Google Takeout)
 
