@@ -31,6 +31,10 @@ function monogramHtml(name: string): string {
   return `<span style="display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:999px;background:hsl(${channelHue(name)} 65% 42%);color:#fff;font-size:11px;font-weight:800;margin-right:6px;vertical-align:middle">${initials}</span>`;
 }
 
+function thumbHtml(thumb: string): string {
+  return `<img src="${escapeHtml(thumb)}" alt="" style="display:block;width:140px;height:79px;object-fit:cover;border-radius:6px;margin-bottom:6px">`;
+}
+
 export function dualSeriesOption(
   buckets: BucketStat[],
   xLabels: string[],
@@ -176,6 +180,7 @@ export function hourWeekdayOption(matrix: number[][]): EChartsOption {
 export interface HorizontalBarItem {
   name: string;
   value: number;
+  thumb?: string | null;
 }
 
 export function horizontalBarOption(items: HorizontalBarItem[], valueLabel: string): EChartsOption {
@@ -193,10 +198,14 @@ export function horizontalBarOption(items: HorizontalBarItem[], valueLabel: stri
         const first = list[0];
         const item = sorted.find((entry) => entry.name === first?.name);
         const rawName = first?.name ?? item?.name ?? "";
-        const lines: string[] = [
-          `${monogramHtml(rawName)}<strong>${escapeHtml(rawName)}</strong>`,
-          `${escapeHtml(valueLabel)}: ${first?.value ?? item?.value ?? ""}`,
-        ];
+        const lines: string[] = [];
+        if (item?.thumb) {
+          lines.push(
+            `<img src="${escapeHtml(item.thumb)}" alt="" style="display:block;width:160px;height:90px;object-fit:cover;border-radius:6px;margin-bottom:6px">`,
+          );
+        }
+        lines.push(`<strong>${escapeHtml(rawName)}</strong>`);
+        lines.push(`${escapeHtml(valueLabel)}: ${first?.value ?? item?.value ?? ""}`);
         return lines.join("<br/>");
       },
     },
@@ -223,14 +232,19 @@ export function horizontalBarOption(items: HorizontalBarItem[], valueLabel: stri
   };
 }
 
-export function treemapOption(channels: ChannelStat[]): EChartsOption {
+export function treemapOption(
+  channels: ChannelStat[],
+  thumbFor?: (channel: ChannelStat) => string | null,
+): EChartsOption {
   return {
     tooltip: {
       formatter: (params: unknown) => {
         const p = params as { name: string; value: number };
         const channel = channels.find((c) => c.name === p.name);
+        const thumb = channel ? thumbFor?.(channel) : null;
         const lines = [
-          `${monogramHtml(p.name)}<strong>${escapeHtml(p.name)}</strong>`,
+          thumb ? thumbHtml(thumb) : "",
+          `${thumb ? "" : monogramHtml(p.name)}<strong>${escapeHtml(p.name)}</strong>`,
           `${p.value} watches`,
         ];
         if (channel) {
@@ -255,7 +269,11 @@ export function treemapOption(channels: ChannelStat[]): EChartsOption {
   };
 }
 
-export function donutOption(channels: ChannelStat[], limit = 8): EChartsOption {
+export function donutOption(
+  channels: ChannelStat[],
+  thumbFor?: (channel: ChannelStat) => string | null,
+  limit = 8,
+): EChartsOption {
   const top = channels.slice(0, limit);
   const rest = channels.slice(limit).reduce((sum, c) => sum + c.watches, 0);
   const data = top.map((c) => ({ name: c.name, value: c.watches }));
@@ -266,12 +284,13 @@ export function donutOption(channels: ChannelStat[], limit = 8): EChartsOption {
       trigger: "item",
       formatter: (params: unknown) => {
         const p = params as { name: string; value: number; percent?: number };
-        const prefix = p.name === "Other" ? "" : monogramHtml(p.name);
+        const channel = channels.find((c) => c.name === p.name);
+        const thumb = channel ? thumbFor?.(channel) : null;
         const lines = [
-          `${prefix}<strong>${escapeHtml(p.name)}</strong>`,
+          thumb ? thumbHtml(thumb) : "",
+          `${thumb || p.name === "Other" ? "" : monogramHtml(p.name)}<strong>${escapeHtml(p.name)}</strong>`,
           `${p.value} watches${p.percent !== undefined ? ` (${Number(p.percent).toFixed(1)}%)` : ""}`,
         ];
-        const channel = channels.find((c) => c.name === p.name);
         if (channel) {
           lines.push(`${channel.distinctVideos} distinct videos`);
           lines.push(`${formatLengthSeconds(channel.totalLengthSeconds)} total length`);

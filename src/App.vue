@@ -28,7 +28,11 @@ const detailedSection = ref<HTMLElement | null>(null);
 async function showDetailed(): Promise<void> {
   view.value = "detailed";
   await nextTick();
-  detailedSection.value?.scrollIntoView({ behavior: "smooth", block: "start" });
+  await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+  const el = detailedSection.value;
+  if (!el) return;
+  const top = el.getBoundingClientRect().top + window.scrollY;
+  window.scrollTo({ top, behavior: "smooth" });
 }
 const replaceInput = ref<HTMLInputElement | null>(null);
 const dragging = ref(false);

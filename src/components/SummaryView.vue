@@ -3,7 +3,7 @@ import { computed, ref } from "vue";
 import { storeToRefs } from "pinia";
 import { toPng } from "html-to-image";
 import { useHistoryStore } from "../state/store";
-import { bucketize, hourlyDistribution } from "../analysis/aggregates";
+import { bucketize, channelOf, hourlyDistribution, type ChannelStat } from "../analysis/aggregates";
 import { utcRangeToPhDateKey } from "../ingestion/model";
 import {
   channelHue,
@@ -101,6 +101,16 @@ function exportBase(): string {
       .replace(/[^\w-]+/g, "-")
       .replace(/^-+|-+$/g, "") || "watch-history"
   );
+}
+
+function representativeThumb(channelName: string | null | undefined): string | null {
+  if (!channelName) return null;
+  const representative = events.value.find((e) => channelOf(e) === channelName);
+  return representative ? videoThumbnailUrl(representative.videoId) : null;
+}
+
+function representativeThumbForChannel(channel: ChannelStat): string | null {
+  return representativeThumb(channel.name);
 }
 
 async function capturePage(index: number, suffix: string): Promise<void> {
@@ -250,6 +260,13 @@ async function downloadAllPages(): Promise<void> {
                 }"
                 >{{ channelInitials(favoriteChannel.name) }}</span
               >
+              <img
+                v-if="includeTitles && representativeThumbForChannel(favoriteChannel)"
+                class="highlight-thumb"
+                :src="representativeThumbForChannel(favoriteChannel) ?? undefined"
+                alt=""
+                crossorigin="anonymous"
+              />
               <a
                 v-if="favoriteChannel.url"
                 :href="favoriteChannel.url"
@@ -355,6 +372,13 @@ async function downloadAllPages(): Promise<void> {
               }"
               >{{ channelInitials(overview.topChannelsByLength[0].name) }}</span
             >
+            <img
+              v-if="includeTitles && representativeThumb(overview.topChannelsByLength[0].name)"
+              class="summary-foot-thumb"
+              :src="representativeThumb(overview.topChannelsByLength[0].name) ?? undefined"
+              alt=""
+              crossorigin="anonymous"
+            />
             <strong>{{ overview.topChannelsByLength[0].name }}</strong>
             ({{ formatLengthSeconds(overview.topChannelsByLength[0].totalLengthSeconds) }})
           </span>
@@ -367,6 +391,13 @@ async function downloadAllPages(): Promise<void> {
               }"
               >{{ channelInitials(overview.topChannelsByWatches[0].name) }}</span
             >
+            <img
+              v-if="includeTitles && representativeThumb(overview.topChannelsByWatches[0].name)"
+              class="summary-foot-thumb"
+              :src="representativeThumb(overview.topChannelsByWatches[0].name) ?? undefined"
+              alt=""
+              crossorigin="anonymous"
+            />
             <strong>{{ overview.topChannelsByWatches[0].name }}</strong>
             ({{ formatCount(overview.topChannelsByWatches[0].watches) }})
           </span>
@@ -423,7 +454,15 @@ async function downloadAllPages(): Promise<void> {
                 class="rank-row"
               >
                 <span class="rank-badge">{{ index + 1 }}</span>
+                <img
+                  v-if="representativeThumbForChannel(channel)"
+                  class="row-thumb"
+                  :src="representativeThumbForChannel(channel) ?? undefined"
+                  alt=""
+                  crossorigin="anonymous"
+                />
                 <span
+                  v-else
                   class="channel-icon lg"
                   :style="{ backgroundColor: `hsl(${channelHue(channel.name)} 65% 42%)` }"
                   >{{ channelInitials(channel.name) }}</span
@@ -456,7 +495,15 @@ async function downloadAllPages(): Promise<void> {
                 class="rank-row"
               >
                 <span class="rank-badge">{{ index + 1 }}</span>
+                <img
+                  v-if="representativeThumbForChannel(channel)"
+                  class="row-thumb"
+                  :src="representativeThumbForChannel(channel) ?? undefined"
+                  alt=""
+                  crossorigin="anonymous"
+                />
                 <span
+                  v-else
                   class="channel-icon lg"
                   :style="{ backgroundColor: `hsl(${channelHue(channel.name)} 65% 42%)` }"
                   >{{ channelInitials(channel.name) }}</span

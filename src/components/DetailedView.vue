@@ -288,7 +288,11 @@ const weekdayOption = computed(() =>
 );
 const topChannelsWatchesOption = computed(() =>
   horizontalBarOption(
-    scopedOverview.value.topChannelsByWatches.map((c) => ({ name: c.name, value: c.watches })),
+    scopedOverview.value.topChannelsByWatches.map((c) => ({
+      name: c.name,
+      value: c.watches,
+      thumb: channelThumb(c.name),
+    })),
     "Watches",
   ),
 );
@@ -297,6 +301,7 @@ const topChannelsLengthOption = computed(() =>
     scopedOverview.value.topChannelsByLength.map((c) => ({
       name: c.name,
       value: Number((c.totalLengthSeconds / 3600).toFixed(1)),
+      thumb: channelThumb(c.name),
     })),
     "Length (h)",
   ),
@@ -307,12 +312,26 @@ function openChannelFromChart(params: unknown, channels: ChannelStat[]): void {
   const channel = channels.find((c) => c.name === name);
   if (channel?.url) window.open(channel.url, "_blank", "noopener,noreferrer");
 }
-const treemapChartOption = computed(() => treemapOption(scopedOverview.value.topChannelsByWatches));
-const donutChartOption = computed(() => donutOption(scopedOverview.value.topChannelsByWatches));
+const treemapChartOption = computed(() =>
+  treemapOption(scopedOverview.value.topChannelsByWatches, (c) => channelThumb(c.name)),
+);
+const donutChartOption = computed(() =>
+  donutOption(scopedOverview.value.topChannelsByWatches, (c) => channelThumb(c.name)),
+);
 const histogramChartOption = computed(() =>
   histogramOption(scopedOverview.value.durationHistogram),
 );
-const topChannelRows = computed(() => scopedOverview.value.topChannelsByWatches.slice(0, 5));
+const topChannelRows = computed(() =>
+  scopedOverview.value.topChannelsByWatches.slice(0, 5).map((channel) => ({
+    ...channel,
+    representative: scopedEvents.value.find((e) => channelOf(e) === channel.name),
+  })),
+);
+
+function channelThumb(channelName: string): string | null {
+  const representative = scopedEvents.value.find((e) => channelOf(e) === channelName);
+  return representative ? videoThumbnailUrl(representative.videoId) : null;
+}
 
 const watchCountsByVideo = computed(() => {
   const counts = new Map<string, number>();
@@ -759,7 +778,34 @@ function downloadCsv(): void {
           <h3>Top channels</h3>
           <ul class="top-channel-list">
             <li v-for="row in topChannelRows" :key="row.name" class="top-channel-row">
+              <a
+                v-if="
+                  row.representative && videoThumbnailUrl(row.representative.videoId) && row.url
+                "
+                class="thumb-link"
+                :href="row.url"
+                target="_blank"
+                rel="noopener noreferrer"
+                :aria-label="row.name"
+              >
+                <img
+                  class="video-thumb channel-thumb"
+                  :src="videoThumbnailUrl(row.representative.videoId) ?? undefined"
+                  alt=""
+                  loading="lazy"
+                  referrerpolicy="no-referrer"
+                />
+              </a>
+              <img
+                v-else-if="row.representative && videoThumbnailUrl(row.representative.videoId)"
+                class="video-thumb channel-thumb"
+                :src="videoThumbnailUrl(row.representative.videoId) ?? undefined"
+                alt=""
+                loading="lazy"
+                referrerpolicy="no-referrer"
+              />
               <span
+                v-else
                 class="channel-icon channel-icon-lg"
                 :style="{ backgroundColor: `hsl(${channelHue(row.name)} 65% 42%)` }"
                 >{{ channelInitials(row.name) }}</span
