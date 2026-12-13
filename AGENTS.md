@@ -56,6 +56,15 @@ Scaffolded validation set (Node 24 LTS pin in CI; `engines >=22` locally):
 - Run typecheck + lint + tests after changes.
 - **Correctness over speed**: Prefer fewer, correct changes over many changes with mistakes. Do not introduce sub-agents for routine or sequential work — sub-agents add coordination overhead and are only justified for genuinely independent, parallelizable tasks that can be verified separately. High-traffic shared files (once they exist: the composition root, the root app component, shared configuration) should be edited by a single owner; restructuring them is a deliberate, correctness-first decision, not a default.
 
+### Task tracking (mandatory)
+
+- Before starting any task with 3 or more distinct steps, create a todo list with the `todowrite` tool. Single trivial steps need no list.
+- Exactly one todo is `in_progress` at a time; mark the next item `in_progress` immediately after completing the current one.
+- Update the list in real time as work progresses — never batch completions at the end, and never mark an item `completed` before its work, including verification, is actually done.
+- Add newly discovered steps to the list immediately instead of doing them untracked.
+- When delegating to sub-agents, track each delegated track as a todo owned by the orchestrator until its result is integrated.
+- At the end of the task, clear the list: every item `completed` (or `cancelled` if dropped) — never leave stale `pending` or `in_progress` items behind.
+
 ## Mandatory Development Rules
 
 ### File organization
