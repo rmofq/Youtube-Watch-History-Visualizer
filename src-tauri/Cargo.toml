@@ -1,6 +1,6 @@
 [package]
 name = "youtube-watch-history-visualizer"
-version = "1.5.0"
+version = "1.6.0"
 description = "Visualize your own YouTube watch history from a Google Takeout export"
 authors = ["Youtube Watch History Visualizer contributors"]
 edition = "2021"

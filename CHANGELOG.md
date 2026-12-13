@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## v1.6.0 — 2026-12-13
+
 ### Added
 
 - Import progress bar: determinate reading/extraction progress plus a parsing stage across all dropped files (shown on the import screen and during re-imports)
