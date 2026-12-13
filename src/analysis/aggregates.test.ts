@@ -7,6 +7,8 @@ import {
   computeStreaks,
   filterEvents,
   hourlyDistribution,
+  MAX_LENGTH_SECONDS,
+  productGroupOf,
   weekKeyForDateKey,
 } from "./aggregates";
 
@@ -128,6 +130,87 @@ describe("computeOverview", () => {
     expect(overview.longestVideos[0]?.videoId).toBe("vid-b");
     expect(overview.topChannelsByLength[0]?.name).toBe("Channel B");
     expect(overview.distinctChannels).toBe(3);
+  });
+});
+
+describe("overlong livestreams, products, and channel urls", () => {
+  it("excludes lengths over 100 hours from totals, coverage, and longest lists", () => {
+    const liveId = "live-stream-1";
+    const events = [
+      makeEvent({
+        videoId: liveId,
+        title: "LIVE: rolling coverage",
+        channelName: "WION",
+        url: `https://www.youtube.com/watch?v=${liveId}`,
+      }),
+      makeEvent({
+        videoId: liveId,
+        title: "LIVE: rolling coverage",
+        channelName: "WION",
+        url: `https://www.youtube.com/watch?v=${liveId}`,
+        watchedAtMs: phWallTimeToUtcMs(2026, 1, 1, 11, 0, 0),
+      }),
+      makeEvent({
+        videoId: "vid-normal",
+        title: "Normal video",
+        channelName: "Channel A",
+        url: "https://www.youtube.com/watch?v=vid-normal",
+        watchedAtMs: phWallTimeToUtcMs(2026, 1, 1, 12, 0, 0),
+      }),
+    ];
+    const overview = computeOverview(events, {
+      [liveId]: 4000 * 3600,
+      "vid-normal": 600,
+    });
+    expect(overview.totalLengthSeconds).toBe(600);
+    expect(overview.knownLengthWatches).toBe(1);
+    expect(overview.excludedLongLengthWatches).toBe(2);
+    expect(overview.lengthCoverage).toBeCloseTo(1 / 3);
+    expect(overview.longestVideos.map((v) => v.videoId)).toEqual(["vid-normal"]);
+    expect(overview.topChannelsByLength[0]?.name).toBe("Channel A");
+    expect(overview.topChannelsByWatches[0]?.name).toBe("WION");
+    expect(bucketize(events, { [liveId]: 4000 * 3600 }, "day")[0].totalLengthSeconds).toBe(0);
+  });
+
+  it("keeps a length of exactly 100 hours", () => {
+    const events = [makeEvent({})];
+    const overview = computeOverview(events, { "vid-a": MAX_LENGTH_SECONDS });
+    expect(overview.totalLengthSeconds).toBe(MAX_LENGTH_SECONDS);
+    expect(overview.excludedLongLengthWatches).toBe(0);
+  });
+
+  it("separates YouTube Music from YouTube and surfaces channel urls", () => {
+    const events = [
+      makeEvent({ channelUrl: "https://www.youtube.com/@channel-a" }),
+      makeEvent({
+        videoId: "song-1",
+        title: "A song",
+        url: "https://music.youtube.com/watch?v=song-1",
+        channelName: "Some Artist",
+        channelUrl: "https://www.youtube.com/channel/UCartist",
+        product: "YouTube Music",
+        watchedAtMs: phWallTimeToUtcMs(2026, 1, 1, 11, 0, 0),
+      }),
+      makeEvent({
+        videoId: "song-1",
+        title: "A song",
+        url: "https://music.youtube.com/watch?v=song-1",
+        channelName: "Some Artist",
+        channelUrl: "https://www.youtube.com/channel/UCartist",
+        product: "YouTube Music",
+        watchedAtMs: phWallTimeToUtcMs(2026, 1, 1, 12, 0, 0),
+      }),
+    ];
+    expect(productGroupOf(events[1])).toBe("music");
+    expect(productGroupOf(events[0])).toBe("youtube");
+    expect(filterEvents(events, { productGroup: "music" })).toHaveLength(2);
+    expect(filterEvents(events, { productGroup: "youtube" })).toHaveLength(1);
+    const overview = computeOverview(events, {});
+    expect(overview.topChannelsByWatches.find((c) => c.name === "Channel A")?.url).toBe(
+      "https://www.youtube.com/@channel-a",
+    );
+    expect(overview.mostRewatched[0]?.channelUrl).toBe("https://www.youtube.com/channel/UCartist");
+    expect(overview.mostRewatched[0]?.productGroup).toBe("music");
   });
 });
 

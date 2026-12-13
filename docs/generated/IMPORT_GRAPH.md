@@ -1,7 +1,7 @@
 <!-- GENERATED FILE — DO NOT EDIT MANUALLY. Regenerate with: npx tsx scripts/generate-agent-context.ts -->
 # Import Graph
 
-Generated: 2026-12-13T12:21:33.652Z
+Generated: 2026-12-13T13:15:01.024Z
 Source: scripts/generate-agent-context.ts
 
 Actual import relationships between source files, resolved relative to the repository root.

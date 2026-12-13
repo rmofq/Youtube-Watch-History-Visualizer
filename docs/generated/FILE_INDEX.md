@@ -1,7 +1,7 @@
 <!-- GENERATED FILE — DO NOT EDIT MANUALLY. Regenerate with: npx tsx scripts/generate-agent-context.ts -->
 # File Index
 
-Generated: 2026-12-13T12:21:33.651Z
+Generated: 2026-12-13T13:15:01.023Z
 Source: scripts/generate-agent-context.ts
 
 A navigational index of relevant source files, their directory, domain, and responsibility.
@@ -11,6 +11,7 @@ A navigational index of relevant source files, their directory, domain, and resp
 | eslint.config.js | Root / config | Source file |
 | scripts/generate-agent-context.ts | Scripts / tooling | Source file |
 | src-tauri/target/debug/build/youtube-watch-history-visualizer/625a33d087b42a56/out/__global-api-script.js | Root / config | Source file |
+| src-tauri/target/debug/build/youtube-watch-history-visualizer/762b5ce4c904d3e3/out/__global-api-script.js | Root / config | Source file |
 | src-tauri/target/x86_64-pc-windows-msvc/release/build/youtube-watch-history-visualizer/5ecd7a62e8a9f8f8/out/__global-api-script.js | Root / config | Source file |
 | src-tauri/target/x86_64-pc-windows-msvc/release/build/youtube-watch-history-visualizer/5ecd7a62e8a9f8f8/out/tauri-codegen-assets/07f6ab8f873b804a53c2bd2c0b9ee73d8be256257d0333d5bc53f53141413147.js | Root / config | Source file |
 | src-tauri/target/x86_64-pc-windows-msvc/release/build/youtube-watch-history-visualizer/5ecd7a62e8a9f8f8/out/tauri-codegen-assets/af186a5c2a80c1e81e838a406e249675b6583eb0cbeb7af629947ace423d7c3c.js | Root / config | Source file |
@@ -43,4 +44,4 @@ A navigational index of relevant source files, their directory, domain, and resp
 | src/visualization/format.ts | Source (other) | Source file |
 | vite.config.ts | Root / config | Source file |
 
-Total files: 34
+Total files: 35

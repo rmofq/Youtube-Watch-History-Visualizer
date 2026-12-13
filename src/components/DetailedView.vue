@@ -12,8 +12,11 @@ import {
   hourWeekdayMatrix,
   hourlyDistribution,
   lengthOf,
+  productGroupOf,
   weekdayDistribution,
   weekKeyForDateKey,
+  type ChannelStat,
+  type ProductGroup,
 } from "../analysis/aggregates";
 import { buildWatchHistoryCsv } from "../ingestion/csv";
 import { phParts } from "../ingestion/model";
@@ -47,6 +50,7 @@ const store = useHistoryStore();
 const { events, lengths } = storeToRefs(store);
 
 const scope = ref<Scope>("all");
+const productFilter = ref<"all" | ProductGroup>("all");
 const fromDate = ref("");
 const toDate = ref("");
 const channelQuery = ref("");
@@ -58,13 +62,24 @@ const zoomMonthKey = ref<string | null>(null);
 const zoomWeekKey = ref<string | null>(null);
 const zoomDateKey = ref<string | null>(null);
 
-const filteredEvents = computed(() =>
+const baseFilteredEvents = computed(() =>
   filterEvents(events.value, {
     fromDateKey: fromDate.value || null,
     toDateKey: toDate.value || null,
     channelQuery: channelQuery.value || null,
   }),
 );
+
+const filteredEvents = computed(() =>
+  filterEvents(baseFilteredEvents.value, {
+    productGroup: productFilter.value === "all" ? null : productFilter.value,
+  }),
+);
+
+const musicWatchCount = computed(
+  () => baseFilteredEvents.value.filter((e) => productGroupOf(e) === "music").length,
+);
+const youtubeWatchCount = computed(() => baseFilteredEvents.value.length - musicWatchCount.value);
 
 const years = computed(() => availableYears(filteredEvents.value));
 const activeYear = computed(
@@ -273,7 +288,12 @@ const weekdayOption = computed(() =>
 );
 const topChannelsWatchesOption = computed(() =>
   horizontalBarOption(
-    scopedOverview.value.topChannelsByWatches.map((c) => ({ name: c.name, value: c.watches })),
+    scopedOverview.value.topChannelsByWatches.map((c) => ({
+      name: c.name,
+      value: c.watches,
+      url: c.url,
+      thumb: channelThumb(c.name),
+    })),
     "Watches",
   ),
 );
@@ -282,10 +302,23 @@ const topChannelsLengthOption = computed(() =>
     scopedOverview.value.topChannelsByLength.map((c) => ({
       name: c.name,
       value: Number((c.totalLengthSeconds / 3600).toFixed(1)),
+      url: c.url,
+      thumb: channelThumb(c.name),
     })),
     "Length (h)",
   ),
 );
+
+function channelThumb(channelName: string): string | null {
+  const representative = scopedEvents.value.find((e) => channelOf(e) === channelName);
+  return representative ? videoThumbnailUrl(representative.videoId) : null;
+}
+
+function openChannelFromChart(params: unknown, channels: ChannelStat[]): void {
+  const name = (params as { name?: string }).name;
+  const channel = channels.find((c) => c.name === name);
+  if (channel?.url) window.open(channel.url, "_blank", "noopener,noreferrer");
+}
 const treemapChartOption = computed(() => treemapOption(scopedOverview.value.topChannelsByWatches));
 const donutChartOption = computed(() => donutOption(scopedOverview.value.topChannelsByWatches));
 const histogramChartOption = computed(() =>
@@ -319,6 +352,7 @@ function clearFilters(): void {
   fromDate.value = "";
   toDate.value = "";
   channelQuery.value = "";
+  productFilter.value = "all";
 }
 
 function downloadCsv(): void {
@@ -336,62 +370,51 @@ function downloadCsv(): void {
 <template>
   <section class="detailed">
     <div class="card toolbar">
-      <div
-        class="scope-tabs"
-        role="tablist"
-        aria-label="Time scope"
-      >
-        <button
-          type="button"
-          :class="{ active: scope === 'all' }"
-          @click="scope = 'all'"
-        >
+      <div class="scope-tabs" role="tablist" aria-label="Time scope">
+        <button type="button" :class="{ active: scope === 'all' }" @click="scope = 'all'">
           All time
         </button>
-        <button
-          type="button"
-          :class="{ active: scope === 'year' }"
-          @click="scope = 'year'"
-        >
+        <button type="button" :class="{ active: scope === 'year' }" @click="scope = 'year'">
           By year
         </button>
-        <button
-          type="button"
-          :class="{ active: scope === 'month' }"
-          @click="scope = 'month'"
-        >
+        <button type="button" :class="{ active: scope === 'month' }" @click="scope = 'month'">
           By month
         </button>
-        <button
-          type="button"
-          :class="{ active: scope === 'day' }"
-          @click="scope = 'day'"
-        >
+        <button type="button" :class="{ active: scope === 'day' }" @click="scope = 'day'">
           By day
         </button>
       </div>
       <div class="filters">
-        <label>From <input
-          v-model="fromDate"
-          type="date"
-        ></label>
-        <label>To <input
-          v-model="toDate"
-          type="date"
-        ></label>
-        <label>Channel contains
-          <input
-            v-model="channelQuery"
-            type="search"
-            placeholder="Filter channels…"
-          ></label>
-        <button
-          type="button"
-          class="ghost"
-          @click="clearFilters"
-        >
-          Clear filters
-        </button>
+        <label>From <input v-model="fromDate" type="date" /></label>
+        <label>To <input v-model="toDate" type="date" /></label>
+        <label
+          >Channel contains
+          <input v-model="channelQuery" type="search" placeholder="Filter channels…"
+        /></label>
+        <div class="scope-tabs" role="group" aria-label="Source: YouTube or YouTube Music">
+          <button
+            type="button"
+            :class="{ active: productFilter === 'all' }"
+            @click="productFilter = 'all'"
+          >
+            All sources ({{ formatCount(baseFilteredEvents.length) }})
+          </button>
+          <button
+            type="button"
+            :class="{ active: productFilter === 'youtube' }"
+            @click="productFilter = 'youtube'"
+          >
+            YouTube ({{ formatCount(youtubeWatchCount) }})
+          </button>
+          <button
+            type="button"
+            :class="{ active: productFilter === 'music' }"
+            @click="productFilter = 'music'"
+          >
+            YouTube Music ({{ formatCount(musicWatchCount) }})
+          </button>
+        </div>
+        <button type="button" class="ghost" @click="clearFilters">Clear filters</button>
         <button
           type="button"
           class="secondary"
@@ -403,22 +426,13 @@ function downloadCsv(): void {
       </div>
     </div>
 
-    <div
-      v-if="scopedEvents.length === 0"
-      class="card"
-    >
-      <p class="muted">
-        No watches match the current scope and filters.
-      </p>
+    <div v-if="scopedEvents.length === 0" class="card">
+      <p class="muted">No watches match the current scope and filters.</p>
     </div>
 
     <template v-else>
       <div class="kpi-grid">
-        <div
-          v-for="kpi in kpis"
-          :key="kpi.label"
-          class="kpi"
-        >
+        <div v-for="kpi in kpis" :key="kpi.label" class="kpi">
           <div class="value">
             {{ kpi.value }}
           </div>
@@ -432,6 +446,10 @@ function downloadCsv(): void {
         {{ formatCount(filteredEvents.length) }} filtered watches. Length totals count each
         rewatch’s full video length; {{ formatPercent(scopedOverview.lengthCoverage) }} have a known
         length.
+        <template v-if="scopedOverview.excludedLongLengthWatches > 0">
+          {{ formatCount(scopedOverview.excludedLongLengthWatches) }} watches of &gt;100h videos
+          (livestreams) are excluded from length totals.
+        </template>
       </p>
 
       <template v-if="scope === 'all'">
@@ -520,19 +538,11 @@ function downloadCsv(): void {
         <div class="grid-2">
           <div class="card">
             <h3>Year comparison</h3>
-            <VChart
-              class="chart"
-              :option="yearCompareOption"
-              autoresize
-            />
+            <VChart class="chart" :option="yearCompareOption" autoresize />
           </div>
           <div class="card">
             <h3>Video-length distribution</h3>
-            <VChart
-              class="chart"
-              :option="histogramChartOption"
-              autoresize
-            />
+            <VChart class="chart" :option="histogramChartOption" autoresize />
           </div>
         </div>
         <div class="card">
@@ -549,11 +559,7 @@ function downloadCsv(): void {
               {{ year }}
             </button>
           </div>
-          <VChart
-            class="chart calendar"
-            :option="calendarOption"
-            autoresize
-          />
+          <VChart class="chart calendar" :option="calendarOption" autoresize />
         </div>
       </template>
 
@@ -572,27 +578,15 @@ function downloadCsv(): void {
         </div>
         <div class="card">
           <h3>{{ activeYear }} — calendar heatmap (watches per day)</h3>
-          <VChart
-            class="chart calendar"
-            :option="calendarOption"
-            autoresize
-          />
+          <VChart class="chart calendar" :option="calendarOption" autoresize />
         </div>
         <div class="card">
           <h3>{{ activeYear }} — by month</h3>
-          <VChart
-            class="chart"
-            :option="monthTimelineOption"
-            autoresize
-          />
+          <VChart class="chart" :option="monthTimelineOption" autoresize />
         </div>
         <div class="card">
           <h3>When do I watch? — weekday × hour</h3>
-          <VChart
-            class="chart"
-            :option="hourWeekdayChartOption"
-            autoresize
-          />
+          <VChart class="chart" :option="hourWeekdayChartOption" autoresize />
         </div>
       </template>
 
@@ -614,28 +608,16 @@ function downloadCsv(): void {
         </div>
         <div class="card">
           <h3>By day</h3>
-          <VChart
-            class="chart"
-            :option="dayTimelineOption"
-            autoresize
-          />
+          <VChart class="chart" :option="dayTimelineOption" autoresize />
         </div>
         <div class="grid-2">
           <div class="card">
             <h3>Hour of day</h3>
-            <VChart
-              class="chart"
-              :option="hourlyOption"
-              autoresize
-            />
+            <VChart class="chart" :option="hourlyOption" autoresize />
           </div>
           <div class="card">
             <h3>Weekday</h3>
-            <VChart
-              class="chart"
-              :option="weekdayOption"
-              autoresize
-            />
+            <VChart class="chart" :option="weekdayOption" autoresize />
           </div>
         </div>
       </template>
@@ -648,7 +630,7 @@ function downloadCsv(): void {
               type="date"
               :value="activeDateKey ?? ''"
               @change="selectedDateKey = ($event.target as HTMLInputElement).value || null"
-            >
+            />
           </label>
           <button
             type="button"
@@ -670,24 +652,12 @@ function downloadCsv(): void {
         </div>
         <div class="card">
           <h3>Hourly activity</h3>
-          <VChart
-            class="chart"
-            :option="hourlyOption"
-            autoresize
-          />
+          <VChart class="chart" :option="hourlyOption" autoresize />
         </div>
         <div class="card">
           <h3>{{ formatCount(dayEvents.length) }} watches on this day</h3>
-          <p
-            v-if="dayEvents.length === 0"
-            class="muted"
-          >
-            Nothing watched on this day.
-          </p>
-          <ul
-            v-else
-            class="day-list"
-          >
+          <p v-if="dayEvents.length === 0" class="muted">Nothing watched on this day.</p>
+          <ul v-else class="day-list">
             <li
               v-for="(event, index) in dayEvents"
               :key="`${event.watchedAtMs}-${index}`"
@@ -707,15 +677,11 @@ function downloadCsv(): void {
                   alt=""
                   loading="lazy"
                   referrerpolicy="no-referrer"
-                >
+                />
               </a>
               <span class="day-time">{{ formatTimePH(event.watchedAtMs) }}</span>
               <span class="day-main">
-                <a
-                  :href="event.url || undefined"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >{{
+                <a :href="event.url || undefined" target="_blank" rel="noopener noreferrer">{{
                   event.title
                 }}</a>
                 <span class="muted day-channel">
@@ -724,15 +690,22 @@ function downloadCsv(): void {
                     :style="{
                       backgroundColor: `hsl(${channelHue(channelOf(event))} 65% 42%)`,
                     }"
-                  >{{ channelInitials(channelOf(event)) }}</span>
-                  Channel: {{ channelOf(event) }}
+                    >{{ channelInitials(channelOf(event)) }}</span
+                  >
+                  Channel:
+                  <a
+                    v-if="event.channelUrl"
+                    :href="event.channelUrl"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    >{{ channelOf(event) }}</a
+                  >
+                  <template v-else>{{ channelOf(event) }}</template>
+                  <span v-if="productGroupOf(event) === 'music'" class="badge">YouTube Music</span>
                 </span>
               </span>
               <span class="badge">{{ formatLengthSeconds(lengthOf(event, lengths)) }}</span>
-              <span
-                v-if="(watchCountsByVideo.get(event.videoId) ?? 0) > 1"
-                class="badge rewatch"
-              >
+              <span v-if="(watchCountsByVideo.get(event.videoId) ?? 0) > 1" class="badge rewatch">
                 Rewatch ×{{ watchCountsByVideo.get(event.videoId) }}
               </span>
             </li>
@@ -741,6 +714,9 @@ function downloadCsv(): void {
       </template>
 
       <template v-if="scope !== 'day'">
+        <p class="muted small channel-hint">
+          Hover a channel bar for its thumbnail and link — click a bar to open the channel.
+        </p>
         <div class="grid-2">
           <div class="card">
             <h3>Top channels by watches</h3>
@@ -748,6 +724,10 @@ function downloadCsv(): void {
               class="chart"
               :option="topChannelsWatchesOption"
               autoresize
+              @click="
+                (params: unknown) =>
+                  openChannelFromChart(params, scopedOverview.topChannelsByWatches)
+              "
             />
           </div>
           <div class="card">
@@ -756,49 +736,68 @@ function downloadCsv(): void {
               class="chart"
               :option="topChannelsLengthOption"
               autoresize
+              @click="
+                (params: unknown) =>
+                  openChannelFromChart(params, scopedOverview.topChannelsByLength)
+              "
             />
           </div>
         </div>
         <div class="grid-2">
           <div class="card">
             <h3>Channel share (watches)</h3>
-            <VChart
-              class="chart"
-              :option="donutChartOption"
-              autoresize
-            />
+            <VChart class="chart" :option="donutChartOption" autoresize />
           </div>
           <div class="card">
             <h3>Channel treemap</h3>
-            <VChart
-              class="chart"
-              :option="treemapChartOption"
-              autoresize
-            />
+            <VChart class="chart" :option="treemapChartOption" autoresize />
           </div>
         </div>
         <div class="card">
           <h3>Top channels</h3>
           <ul class="top-channel-list">
-            <li
-              v-for="row in topChannelRows"
-              :key="row.name"
-              class="top-channel-row"
-            >
+            <li v-for="row in topChannelRows" :key="row.name" class="top-channel-row">
               <span
                 class="channel-icon channel-icon-lg"
                 :style="{ backgroundColor: `hsl(${channelHue(row.name)} 65% 42%)` }"
-              >{{ channelInitials(row.name) }}</span>
+                >{{ channelInitials(row.name) }}</span
+              >
+              <a
+                v-if="
+                  row.representative && videoThumbnailUrl(row.representative.videoId) && row.url
+                "
+                class="thumb-link"
+                :href="row.url"
+                target="_blank"
+                rel="noopener noreferrer"
+                :aria-label="row.name"
+              >
+                <img
+                  class="video-thumb channel-thumb"
+                  :src="videoThumbnailUrl(row.representative.videoId) ?? undefined"
+                  alt=""
+                  loading="lazy"
+                  referrerpolicy="no-referrer"
+                />
+              </a>
               <img
-                v-if="row.representative && videoThumbnailUrl(row.representative.videoId)"
+                v-else-if="row.representative && videoThumbnailUrl(row.representative.videoId)"
                 class="video-thumb channel-thumb"
                 :src="videoThumbnailUrl(row.representative.videoId) ?? undefined"
                 alt=""
                 loading="lazy"
                 referrerpolicy="no-referrer"
-              >
+              />
               <span class="top-channel-main">
-                <strong>{{ row.name }}</strong>
+                <a
+                  v-if="row.url"
+                  class="channel-link"
+                  :href="row.url"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  ><strong>{{ row.name }}</strong></a
+                >
+                <strong v-else>{{ row.name }}</strong>
                 <span class="muted">
                   {{ formatCount(row.watches) }} watches ·
                   {{ formatCount(row.distinctVideos) }} distinct ·
@@ -810,10 +809,7 @@ function downloadCsv(): void {
         </div>
         <div class="card">
           <h3>Most rewatched videos</h3>
-          <p
-            v-if="scopedOverview.mostRewatched.length === 0"
-            class="muted"
-          >
+          <p v-if="scopedOverview.mostRewatched.length === 0" class="muted">
             No rewatches in this scope.
           </p>
           <table v-else>
@@ -827,10 +823,7 @@ function downloadCsv(): void {
               </tr>
             </thead>
             <tbody>
-              <tr
-                v-for="video in scopedOverview.mostRewatched"
-                :key="video.videoId"
-              >
+              <tr v-for="video in scopedOverview.mostRewatched" :key="video.videoId">
                 <td>
                   <img
                     v-if="videoThumbnailUrl(video.videoId)"
@@ -839,14 +832,13 @@ function downloadCsv(): void {
                     alt=""
                     loading="lazy"
                     referrerpolicy="no-referrer"
-                  >
-                  <a
-                    :href="video.url || undefined"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >{{
+                  />
+                  <a :href="video.url || undefined" target="_blank" rel="noopener noreferrer">{{
                     video.title
                   }}</a>
+                  <span v-if="video.productGroup === 'music'" class="badge music-badge"
+                    >YouTube Music</span
+                  >
                 </td>
                 <td>
                   <span
@@ -854,8 +846,16 @@ function downloadCsv(): void {
                     :style="{
                       backgroundColor: `hsl(${channelHue(video.channelName ?? 'Unknown channel')} 65% 42%)`,
                     }"
-                  >{{ channelInitials(video.channelName ?? "Unknown channel") }}</span>
-                  {{ video.channelName ?? "Unknown channel" }}
+                    >{{ channelInitials(video.channelName ?? "Unknown channel") }}</span
+                  >
+                  <a
+                    v-if="video.channelUrl"
+                    :href="video.channelUrl"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    >{{ video.channelName ?? "Unknown channel" }}</a
+                  >
+                  <template v-else>{{ video.channelName ?? "Unknown channel" }}</template>
                 </td>
                 <td>{{ video.watches }}</td>
                 <td>{{ formatLengthSeconds(video.lengthSeconds) }}</td>
@@ -866,10 +866,7 @@ function downloadCsv(): void {
         </div>
         <div class="card">
           <h3>Longest videos watched</h3>
-          <p
-            v-if="scopedOverview.longestVideos.length === 0"
-            class="muted"
-          >
+          <p v-if="scopedOverview.longestVideos.length === 0" class="muted">
             No lengths fetched yet — see Video lengths settings above.
           </p>
           <table v-else>
@@ -882,10 +879,7 @@ function downloadCsv(): void {
               </tr>
             </thead>
             <tbody>
-              <tr
-                v-for="video in scopedOverview.longestVideos"
-                :key="video.videoId"
-              >
+              <tr v-for="video in scopedOverview.longestVideos" :key="video.videoId">
                 <td>
                   <img
                     v-if="videoThumbnailUrl(video.videoId)"
@@ -894,12 +888,8 @@ function downloadCsv(): void {
                     alt=""
                     loading="lazy"
                     referrerpolicy="no-referrer"
-                  >
-                  <a
-                    :href="video.url || undefined"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >{{
+                  />
+                  <a :href="video.url || undefined" target="_blank" rel="noopener noreferrer">{{
                     video.title
                   }}</a>
                 </td>
@@ -909,8 +899,16 @@ function downloadCsv(): void {
                     :style="{
                       backgroundColor: `hsl(${channelHue(video.channelName ?? 'Unknown channel')} 65% 42%)`,
                     }"
-                  >{{ channelInitials(video.channelName ?? "Unknown channel") }}</span>
-                  {{ video.channelName ?? "Unknown channel" }}
+                    >{{ channelInitials(video.channelName ?? "Unknown channel") }}</span
+                  >
+                  <a
+                    v-if="video.channelUrl"
+                    :href="video.channelUrl"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    >{{ video.channelName ?? "Unknown channel" }}</a
+                  >
+                  <template v-else>{{ video.channelName ?? "Unknown channel" }}</template>
                 </td>
                 <td>{{ formatLengthSeconds(video.lengthSeconds) }}</td>
                 <td>{{ video.watches }}</td>
@@ -1042,6 +1040,24 @@ function downloadCsv(): void {
 .table-thumb {
   width: 80px;
   margin-right: 10px;
+  vertical-align: middle;
+}
+
+.channel-link {
+  color: var(--accent);
+  text-decoration: none;
+}
+
+.channel-link:hover {
+  text-decoration: underline;
+}
+
+.channel-hint {
+  margin: 0;
+}
+
+.music-badge {
+  margin-left: 8px;
   vertical-align: middle;
 }
 

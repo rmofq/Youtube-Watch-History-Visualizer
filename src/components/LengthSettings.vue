@@ -77,9 +77,10 @@ function onLengthProviderChange(event: Event): void {
       time. Coverage:
       <strong>{{ formatPercent(overview.lengthCoverage) }}</strong> of
       {{ formatCount(overview.totalWatches) }} watches. {{ lengthCacheCount }} lengths cached on
-      this device — re-imports reuse them, no quota spent. Unavailable videos are remembered as
-      “unknown” and skipped; <strong>Retry</strong> re-checks them. Web/exe caches are separate —
-      use a backup CSV to move lengths between them.
+      this device — re-imports reuse them, no quota spent. Videos longer than 100 hours (e.g.
+      livestreams) are excluded from length totals. Unavailable videos are remembered as “unknown”
+      and skipped; <strong>Retry</strong> re-checks them. Web/exe caches are separate — use a backup
+      CSV to move lengths between them.
     </p>
     <p v-if="importMatchesSaved" class="muted">
       ✓ Same data as saved — lengths reused, no quota used.
