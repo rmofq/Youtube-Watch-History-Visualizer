@@ -65,6 +65,13 @@ Scaffolded validation set (Node 24 LTS pin in CI; `engines >=22` locally):
 - When delegating to sub-agents, track each delegated track as a todo owned by the orchestrator until its result is integrated.
 - At the end of the task, clear the list: every item `completed` (or `cancelled` if dropped) — never leave stale `pending` or `in_progress` items behind.
 
+### Sub-agent delegation gate
+
+- Delegate only for genuinely independent, separately verifiable parallel tasks with disjoint file ownership. Never delegate routine or sequential work.
+- Freeze shared contracts before fan-out; shared/high-traffic files (composition root, root component, shared configuration, `package.json`/tooling config) remain single-owned by the orchestrator.
+- Every delegation uses a self-contained brief: goal and done criteria, owned files, read-only context, frozen contracts, forbidden files, validation commands, and report format.
+- Task-tool sub-agents share this worktree; Agent Manager worktree sessions only on explicit user request.
+
 ## Mandatory Development Rules
 
 ### File organization
