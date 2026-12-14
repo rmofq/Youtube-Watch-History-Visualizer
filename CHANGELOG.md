@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Changed
+- Markdown governance sync (`md-sync`): added the explicit sub-agent delegation gate to `AGENTS.md` (disjoint file ownership, contracts frozen before fan-out, self-contained delegation briefs, Agent Manager worktrees only on explicit request); previously only partially covered by the Agent Behavior section
+
 ## v1.7.0 — 2026-12-13
 
 ### Added
